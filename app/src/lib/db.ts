@@ -25,6 +25,8 @@ export interface Usuario {
 export interface Paciente {
   id: ID
   nome: string
+  /** How the patient likes to be called; shown where the full name would not fit. */
+  nomePreferido?: string
   nascimento?: string // YYYY-MM-DD
   sexo?: Sexo
   cpf?: string

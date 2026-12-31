@@ -101,10 +101,10 @@ export function Odontograma({
     lado === "esq" ? W / 2 - MID / 2 - (i + 1) * STEP + (STEP - S) / 2 : W / 2 + MID / 2 + i * STEP + (STEP - S) / 2
 
   return (
-    <div className="overflow-x-auto">
+    <div className="borda-rolagem overflow-x-auto">
       <svg
         viewBox={`0 0 ${W} ${H}`}
-        className="mx-auto block w-full max-w-[760px] min-w-[460px] select-none"
+        className="mx-auto block w-full max-w-[960px] min-w-[460px] select-none"
         role="group"
         aria-label="Odontograma"
       >
@@ -180,7 +180,7 @@ function Dente({
   return (
     <g
       transform={`translate(${x},${y})`}
-      className="cursor-pointer outline-none [&:focus-visible>rect.sel]:stroke-[#21aaad]"
+      className="cursor-pointer outline-none [&:focus-visible>rect.sel]:stroke-ring"
       role="button"
       tabIndex={0}
       aria-label={`Dente ${dente}`}
@@ -249,7 +249,7 @@ function Dente({
 
 export function LegendaOdontograma() {
   return (
-    <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
+    <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
       {(Object.keys(STATUS_FICHA) as StatusItemFicha[]).map((s) => (
         <span key={s} className="flex items-center gap-1">
           <span
@@ -260,7 +260,7 @@ export function LegendaOdontograma() {
         </span>
       ))}
       <span className="flex items-center gap-1">
-        <span className="text-[13px] leading-none font-bold text-destructive">×</span> Extração
+        <span className="text-sm leading-none font-semibold text-destructive">×</span> Extração
       </span>
       <span>Contorno colorido = dente inteiro</span>
     </div>

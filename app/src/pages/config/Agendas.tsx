@@ -28,7 +28,7 @@ export default function Agendas() {
       label: "ID",
       hideInForm: true,
       hideOnMobile: true,
-      render: (a) => <span className="font-mono text-[11px] text-muted-foreground">{a.id.slice(0, 6)}</span>,
+      render: (a) => <span className="font-mono text-xs text-muted-foreground">{a.id.slice(0, 6)}</span>,
     },
     {
       key: "prestadorId",
@@ -36,7 +36,7 @@ export default function Agendas() {
       type: "select",
       options: prestadores,
       required: true,
-      className: "font-bold",
+      className: "font-semibold",
       render: (a) => (
         <span className="flex items-center gap-2">
           <span className="size-2.5 shrink-0 rounded-full" style={{ background: db.prestadores.find((p) => p.id === a.prestadorId)?.cor }} />
@@ -53,7 +53,7 @@ export default function Agendas() {
       label: "Dias",
       hideInForm: true,
       render: (a) => (
-        <span className="text-[12px]">
+        <span className="text-sm">
           {[...a.dias]
             .sort()
             .map((d) => DIAS[d])
@@ -66,7 +66,7 @@ export default function Agendas() {
   return (
     <div>
       <PageHeader title="Agendas" subtitle="Horários de atendimento de cada profissional" icon={<CalendarClock />} />
-      <div className="p-4">
+      <div className="page-body">
         <CrudTabela<AgendaConfig>
           columns={columns}
           rows={rows}
@@ -92,10 +92,10 @@ export default function Agendas() {
           onDelete={(r) => remove("agendas", r.id)}
           extraForm={(r, set) => (
             <fieldset className="flex min-w-0 flex-col gap-1">
-              <legend className="mb-1 text-[12px] font-bold text-label">Dias da semana *</legend>
+              <legend className="mb-1 text-sm font-semibold text-label">Dias da semana *</legend>
               <div className="flex flex-wrap gap-x-4 gap-y-2">
                 {DIAS.map((nome, d) => (
-                  <Label key={d} className="flex items-center gap-1.5 text-[13px] font-normal">
+                  <Label key={d} className="flex items-center gap-1.5 text-sm font-normal">
                     <Checkbox
                       checked={r.dias.includes(d)}
                       onCheckedChange={(c) =>

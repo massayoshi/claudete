@@ -17,14 +17,16 @@ import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, Table
 import {
   ConfirmDelete,
   EmptyState,
+  escapeHTML,
   Field,
+  ItemMovel,
+  ListaMovel,
   PageHeader,
   PrestadorSelect,
+  printHTML,
   SimpleSelect,
   StatTile,
   StatusPill,
-  escapeHTML,
-  printHTML,
 } from "@/components/common"
 import {
   remove,
@@ -123,16 +125,16 @@ export default function Comissoes() {
     <div className="min-w-0">
       <PageHeader title="Comissões internas" subtitle="Comissões dos profissionais sobre procedimentos realizados" icon={<Percent />}>
         {tab === "regras" && (
-          <Button size="sm" onClick={() => setNovaRegra(regraNova())}>
+          <Button onClick={() => setNovaRegra(regraNova())}>
             <Plus /> Nova regra
           </Button>
         )}
       </PageHeader>
-      <div className="p-4">
+      <div className="page-body">
         <Tabs value={tab} onValueChange={(v) => setTab(String(v))} className="gap-3">
           <TabsList>
-            <TabsTrigger value="comissoes" className="text-[12px]">Comissões</TabsTrigger>
-            <TabsTrigger value="regras" className="text-[12px]">Regras</TabsTrigger>
+            <TabsTrigger value="comissoes">Comissões</TabsTrigger>
+            <TabsTrigger value="regras">Regras</TabsTrigger>
           </TabsList>
           <TabsContent value="comissoes" className="flex min-w-0 flex-col gap-3">
             <ComissoesTab />
@@ -245,7 +247,7 @@ function ComissoesTab() {
             <Button variant="outline" size="icon-sm" aria-label="Mês anterior" title="Mês anterior" onClick={() => mesOk && setMes(somaMes(mes, -1))}>
               <ChevronLeft />
             </Button>
-            <Input id="co-mes" type="month" value={mes} onChange={(e) => setMes(e.target.value)} className="h-8 w-[150px] text-[12px]" />
+            <Input id="co-mes" type="month" value={mes} onChange={(e) => setMes(e.target.value)} className="w-[200px]" />
             <Button variant="outline" size="icon-sm" aria-label="Próximo mês" title="Próximo mês" onClick={() => mesOk && setMes(somaMes(mes, 1))}>
               <ChevronRight />
             </Button>
@@ -267,83 +269,119 @@ function ComissoesTab() {
         </Button>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 max-sm:[&>:last-child:nth-child(odd)]:col-span-2">
         <StatTile label={`Comissões de ${mesLabel(mes) || "—"}`} value={money(totComissao)} icon={<Percent />} />
         <StatTile label="Já pago" value={money(totPago)} icon={<Wallet />} tone="ok" />
         <StatTile label="Saldo a pagar" value={money(totComissao - totPago)} icon={<Wallet />} tone={totComissao - totPago > 0.004 ? "warn" : "ok"} />
       </div>
 
       {semRegra > 0 && (
-        <p className="rounded-[3px] border border-warning/40 bg-warning/10 px-3 py-2 text-[12px]">
+        <p className="rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-sm">
           {semRegra} procedimento(s) sem regra de comissão válida para o profissional (comissão 0%). Cadastre as regras na aba “Regras”.
         </p>
       )}
 
-      <h2 className="text-[13px] font-bold">Resumo por profissional</h2>
-      <div className="overflow-x-auto rounded-[3px] border bg-background">
+      <h2 className="text-sm font-semibold">Resumo por profissional</h2>
+      <div className="overflow-x-auto rounded-xl border bg-card">
         {resumo.length === 0 ? (
           <EmptyState text="Nenhum procedimento realizado nem pagamento de comissão neste mês." />
         ) : (
-          <Table className="text-[13px]">
-            <TableHeader>
-              <TableRow>
-                <TableHead>Profissional</TableHead>
-                <TableHead className="text-right">Produção</TableHead>
-                <TableHead className="text-right">Comissão</TableHead>
-                <TableHead className="text-right">Já pago</TableHead>
-                <TableHead className="text-right">Saldo</TableHead>
-                <TableHead className="text-right">Ações</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
+          <>
+            <div className="hidden lg:block">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Profissional</TableHead>
+                    <TableHead className="text-right">Produção</TableHead>
+                    <TableHead className="text-right">Comissão</TableHead>
+                    <TableHead className="text-right">Já pago</TableHead>
+                    <TableHead className="text-right">Saldo</TableHead>
+                    <TableHead className="text-right">Ações</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {resumo.map((r) => (
+                    <TableRow key={r.prestadorId}>
+                      <TableCell className="font-semibold">
+                        {r.nome}
+                        {r.semRegra > 0 && (
+                          <span className="ml-2">
+                            <StatusPill tone="warn">{r.semRegra} sem regra</StatusPill>
+                          </span>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-right whitespace-nowrap">{money(r.bruto)}</TableCell>
+                      <TableCell className="text-right whitespace-nowrap">{money(r.comissao)}</TableCell>
+                      <TableCell className="text-right whitespace-nowrap text-success">{money(r.pago)}</TableCell>
+                      <TableCell className={r.saldo > 0.004 ? "text-right font-semibold whitespace-nowrap text-destructive" : "text-right font-semibold whitespace-nowrap"}>
+                        {money(r.saldo)}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Button variant="outline" size="sm" disabled={r.saldo <= 0.004} onClick={() => setPagar(r)}>
+                          <Wallet /> Registrar pagamento
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+                <TableFooter>
+                  <TableRow className="text-sm">
+                    <TableCell>Total</TableCell>
+                    <TableCell className="text-right font-semibold whitespace-nowrap">{money(sum(resumo, (r) => r.bruto))}</TableCell>
+                    <TableCell className="text-right font-semibold whitespace-nowrap">{money(totComissao)}</TableCell>
+                    <TableCell className="text-right font-semibold whitespace-nowrap">{money(totPago)}</TableCell>
+                    <TableCell className="text-right font-semibold whitespace-nowrap">{money(totComissao - totPago)}</TableCell>
+                    <TableCell />
+                  </TableRow>
+                </TableFooter>
+              </Table>
+            </div>
+            <ListaMovel
+              rodape={
+                <span className="flex justify-between gap-3">
+                  <span>Comissão <b>{money(totComissao)}</b> · pago <b className="text-success">{money(totPago)}</b></span>
+                  <span className="shrink-0">Saldo <b>{money(totComissao - totPago)}</b></span>
+                </span>
+              }
+            >
               {resumo.map((r) => (
-                <TableRow key={r.prestadorId}>
-                  <TableCell className="font-bold">
-                    {r.nome}
-                    {r.semRegra > 0 && (
-                      <span className="ml-2">
-                        <StatusPill tone="warn">{r.semRegra} sem regra</StatusPill>
-                      </span>
-                    )}
-                  </TableCell>
-                  <TableCell className="text-right whitespace-nowrap">{money(r.bruto)}</TableCell>
-                  <TableCell className="text-right whitespace-nowrap">{money(r.comissao)}</TableCell>
-                  <TableCell className="text-right whitespace-nowrap text-success">{money(r.pago)}</TableCell>
-                  <TableCell className={r.saldo > 0.004 ? "text-right font-bold whitespace-nowrap text-destructive" : "text-right font-bold whitespace-nowrap"}>
-                    {money(r.saldo)}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <Button variant="outline" size="sm" disabled={r.saldo <= 0.004} onClick={() => setPagar(r)}>
-                      <Wallet /> Registrar pagamento
-                    </Button>
-                  </TableCell>
-                </TableRow>
+                <ItemMovel
+                  key={r.prestadorId}
+                  titulo={r.nome}
+                  detalhe={
+                    <>
+                      Produção {money(r.bruto)}
+                      <span className="block">Comissão {money(r.comissao)} · pago {money(r.pago)}</span>
+                    </>
+                  }
+                  valor={<span className={r.saldo > 0.004 ? "text-destructive" : undefined}>Saldo {money(r.saldo)}</span>}
+                  status={r.semRegra > 0 && <StatusPill tone="warn">{r.semRegra} sem regra</StatusPill>}
+                  acoes={
+                    r.saldo > 0.004 && (
+                      <div className="flex justify-end">
+                        <Button variant="outline" size="sm" onClick={() => setPagar(r)}>
+                          <Wallet /> Registrar pagamento
+                        </Button>
+                      </div>
+                    )
+                  }
+                />
               ))}
-            </TableBody>
-            <TableFooter>
-              <TableRow className="text-[12px]">
-                <TableCell>Total</TableCell>
-                <TableCell className="text-right font-bold whitespace-nowrap">{money(sum(resumo, (r) => r.bruto))}</TableCell>
-                <TableCell className="text-right font-bold whitespace-nowrap">{money(totComissao)}</TableCell>
-                <TableCell className="text-right font-bold whitespace-nowrap">{money(totPago)}</TableCell>
-                <TableCell className="text-right font-bold whitespace-nowrap">{money(totComissao - totPago)}</TableCell>
-                <TableCell />
-              </TableRow>
-            </TableFooter>
-          </Table>
+            </ListaMovel>
+          </>
         )}
       </div>
 
       {pagas.length > 0 && (
         <div className="flex flex-col gap-1">
-          <h3 className="text-[12px] font-bold text-muted-foreground">Pagamentos registrados neste mês</h3>
+          <h3 className="text-sm font-semibold text-muted-foreground">Pagamentos registrados neste mês</h3>
           <ul className="flex flex-col gap-1">
             {pagas
               .slice()
               .sort((a, b) => a.pagoEm.localeCompare(b.pagoEm))
               .map((c) => (
-                <li key={c.id} className="flex flex-wrap items-center gap-2 rounded-[3px] border bg-background px-3 py-1 text-[12px]">
-                  <span className="font-bold">{prestNome(c.prestadorId)}</span>
+                <li key={c.id} className="flex flex-wrap items-center gap-2 overflow-hidden rounded-xl border bg-card px-3 py-1 text-sm">
+                  <span className="font-semibold">{prestNome(c.prestadorId)}</span>
                   <span>{money(c.valor)}</span>
                   <span className="text-muted-foreground">pago em {dateBR(c.pagoEm)}</span>
                   <span className="ml-auto">
@@ -355,55 +393,84 @@ function ComissoesTab() {
         </div>
       )}
 
-      <h2 className="text-[13px] font-bold">Detalhamento</h2>
-      <div className="overflow-x-auto rounded-[3px] border bg-background">
+      <h2 className="text-sm font-semibold">Detalhamento</h2>
+      <div className="overflow-x-auto rounded-xl border bg-card">
         {linhas.length === 0 ? (
           <EmptyState text="Nenhum procedimento realizado neste mês com os filtros atuais." />
         ) : (
-          <Table className="text-[13px]">
-            <TableHeader>
-              <TableRow>
-                <TableHead>Data</TableHead>
-                <TableHead>Prestador</TableHead>
-                <TableHead>Paciente</TableHead>
-                <TableHead>Procedimento</TableHead>
-                <TableHead className="text-right">Vl bruto</TableHead>
-                <TableHead className="text-right">Base</TableHead>
-                <TableHead className="text-right">% comissão</TableHead>
-                <TableHead className="text-right">Vl comissão</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
+          <>
+            <div className="hidden lg:block">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Data</TableHead>
+                    <TableHead>Prestador</TableHead>
+                    <TableHead>Paciente / procedimento</TableHead>
+                    <TableHead className="text-right">Vl bruto</TableHead>
+                    <TableHead className="text-right">Base</TableHead>
+                    <TableHead className="text-right">% comissão</TableHead>
+                    <TableHead className="text-right">Vl comissão</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {linhas.map((l) => (
+                    <TableRow key={l.item.id}>
+                      <TableCell className="whitespace-nowrap">{dateBR(l.item.data)}</TableCell>
+                      <TableCell>{prestNome(l.prestadorId)}</TableCell>
+                      <TableCell className="w-full max-w-0 whitespace-normal wrap-anywhere">
+                        <span className="block font-medium">{pacNome(l.item.pacienteId)}</span>
+                        <span className="block text-xs text-muted-foreground">
+                          {procNome(l.item)}
+                          {l.item.dente && ` · ${l.item.dente}`}
+                        </span>
+                      </TableCell>
+                      <TableCell className="text-right whitespace-nowrap">{money(l.bruto)}</TableCell>
+                      <TableCell className="text-right whitespace-nowrap" title={l.regra?.base === "liquido" ? "Líquido (descontado o desconto do tratamento)" : "Bruto"}>
+                        {money(l.base)}
+                      </TableCell>
+                      <TableCell className="text-right whitespace-nowrap">
+                        {l.regra ? `${l.percentual.toLocaleString("pt-BR")}%` : <StatusPill tone="warn">sem regra</StatusPill>}
+                      </TableCell>
+                      <TableCell className="text-right font-semibold whitespace-nowrap">{money(l.comissao)}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+                <TableFooter>
+                  <TableRow className="text-sm">
+                    <TableCell colSpan={3}>{linhas.length} procedimento(s)</TableCell>
+                    <TableCell className="text-right font-semibold whitespace-nowrap">{money(sum(linhas, (l) => l.bruto))}</TableCell>
+                    <TableCell className="text-right font-semibold whitespace-nowrap">{money(sum(linhas, (l) => l.base))}</TableCell>
+                    <TableCell />
+                    <TableCell className="text-right font-semibold whitespace-nowrap">{money(sum(linhas, (l) => l.comissao))}</TableCell>
+                  </TableRow>
+                </TableFooter>
+              </Table>
+            </div>
+            <ListaMovel
+              rodape={
+                <span className="flex justify-between gap-3">
+                  <span>{linhas.length} procedimento(s) · {money(sum(linhas, (l) => l.bruto))}</span>
+                  <span className="shrink-0">Comissão <b>{money(sum(linhas, (l) => l.comissao))}</b></span>
+                </span>
+              }
+            >
               {linhas.map((l) => (
-                <TableRow key={l.item.id}>
-                  <TableCell className="whitespace-nowrap">{dateBR(l.item.data)}</TableCell>
-                  <TableCell>{prestNome(l.prestadorId)}</TableCell>
-                  <TableCell className="max-w-[180px] truncate">{pacNome(l.item.pacienteId)}</TableCell>
-                  <TableCell className="max-w-[220px] truncate" title={procNome(l.item)}>
-                    {procNome(l.item)}
-                    {l.item.dente && <span className="text-muted-foreground"> · {l.item.dente}</span>}
-                  </TableCell>
-                  <TableCell className="text-right whitespace-nowrap">{money(l.bruto)}</TableCell>
-                  <TableCell className="text-right whitespace-nowrap" title={l.regra?.base === "liquido" ? "Líquido (descontado o desconto do tratamento)" : "Bruto"}>
-                    {money(l.base)}
-                  </TableCell>
-                  <TableCell className="text-right whitespace-nowrap">
-                    {l.regra ? `${l.percentual.toLocaleString("pt-BR")}%` : <StatusPill tone="warn">sem regra</StatusPill>}
-                  </TableCell>
-                  <TableCell className="text-right font-bold whitespace-nowrap">{money(l.comissao)}</TableCell>
-                </TableRow>
+                <ItemMovel
+                  key={l.item.id}
+                  titulo={procNome(l.item) + (l.item.dente ? ` · ${l.item.dente}` : "")}
+                  detalhe={
+                    <>
+                      {pacNome(l.item.pacienteId)}
+                      <span className="block">{dateBR(l.item.data)} · {prestNome(l.prestadorId)}</span>
+                      {l.regra && <span className="block">{l.percentual.toLocaleString("pt-BR")}% de {money(l.base)}</span>}
+                    </>
+                  }
+                  valor={money(l.comissao)}
+                  status={!l.regra && <StatusPill tone="warn">sem regra</StatusPill>}
+                />
               ))}
-            </TableBody>
-            <TableFooter>
-              <TableRow className="text-[12px]">
-                <TableCell colSpan={4}>{linhas.length} procedimento(s)</TableCell>
-                <TableCell className="text-right font-bold whitespace-nowrap">{money(sum(linhas, (l) => l.bruto))}</TableCell>
-                <TableCell className="text-right font-bold whitespace-nowrap">{money(sum(linhas, (l) => l.base))}</TableCell>
-                <TableCell />
-                <TableCell className="text-right font-bold whitespace-nowrap">{money(sum(linhas, (l) => l.comissao))}</TableCell>
-              </TableRow>
-            </TableFooter>
-          </Table>
+            </ListaMovel>
+          </>
         )}
       </div>
 
@@ -465,16 +532,16 @@ function PagamentoDialog({ resumo, mes, onClose }: { resumo: Resumo | null; mes:
           </DialogHeader>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Valor (R$)" htmlFor="cpg-valor">
-              <Input id="cpg-valor" inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} className="h-8 text-[13px]" />
+              <Input id="cpg-valor" inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} />
             </Field>
             <Field label="Forma de pagamento" htmlFor="cpg-forma">
               <SimpleSelect id="cpg-forma" value={forma} onChange={setForma} options={FORMAS_PAGAMENTO.map((f) => ({ value: f, label: f }))} />
             </Field>
           </div>
-          <p className="text-[12px] text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             Será lançada uma conta a pagar já paga hoje ({dateBR(todayISO())}) na categoria “Comissões”.
           </p>
-          {erro && <p className="text-[12px] text-destructive">{erro}</p>}
+          {erro && <p className="text-sm text-destructive">{erro}</p>}
           <DialogFooter>
             <DialogClose render={<Button type="button" variant="outline">Cancelar</Button>} />
             <Button type="submit">Confirmar</Button>
@@ -512,18 +579,33 @@ function RegrasTab({ nova, onNova }: { nova: RegraComissao | null; onNova: (r: R
         (b.vigenciaInicio ?? "").localeCompare(a.vigenciaInicio ?? ""),
     )
 
+  const acoes = (r: RegraComissao) => (
+    <div className="flex justify-end gap-1" onClick={(e) => e.stopPropagation()}>
+      <Button variant="ghost" size="icon-sm" title="Editar" aria-label="Editar" onClick={() => onNova({ ...r })}>
+        <Pencil />
+      </Button>
+      <ConfirmDelete
+        what="esta regra de comissão"
+        onConfirm={() => {
+          remove("regrasComissao", r.id)
+          toast.success("Regra excluída.")
+        }}
+      />
+    </div>
+  )
+
   return (
     <>
       <div className="flex flex-wrap items-end gap-3">
         <Field label="Profissional" htmlFor="rg-prest" className="w-[180px]">
           <PrestadorSelect id="rg-prest" value={prestador} onChange={(v) => setPrestador(v || "todos")} allLabel="Todos" />
         </Field>
-        <p className="max-w-xl text-[12px] text-muted-foreground">
+        <p className="max-w-xl text-sm text-muted-foreground">
           Para cada procedimento vale a regra mais específica em vigor na data: a do procedimento, depois a da especialidade e, por fim, a regra geral do
           profissional.
         </p>
       </div>
-      <div className="overflow-x-auto rounded-[3px] border bg-background">
+      <div className="overflow-x-auto rounded-xl border bg-card">
         {lista.length === 0 ? (
           <EmptyState text="Nenhuma regra de comissão cadastrada.">
             <Button size="sm" variant="outline" onClick={() => onNova({ ...regraNova(), prestadorId: prestador === "todos" ? "" : prestador })}>
@@ -531,45 +613,54 @@ function RegrasTab({ nova, onNova }: { nova: RegraComissao | null; onNova: (r: R
             </Button>
           </EmptyState>
         ) : (
-          <Table className="text-[13px]">
-            <TableHeader>
-              <TableRow>
-                <TableHead>Profissional</TableHead>
-                <TableHead>Especialidade</TableHead>
-                <TableHead>Procedimento</TableHead>
-                <TableHead className="text-right">%</TableHead>
-                <TableHead>Base</TableHead>
-                <TableHead>Vigência a partir de</TableHead>
-                <TableHead className="w-20 text-right">Ações</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
+          <>
+            <div className="hidden md:block">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Profissional</TableHead>
+                    <TableHead>Especialidade</TableHead>
+                    <TableHead>Procedimento</TableHead>
+                    <TableHead className="text-right">%</TableHead>
+                    <TableHead>Base</TableHead>
+                    <TableHead>Vigência a partir de</TableHead>
+                    <TableHead className="w-20 text-right">Ações</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {lista.map((r) => (
+                    <TableRow key={r.id} className="cursor-pointer" onClick={() => onNova({ ...r })}>
+                      <TableCell className="font-semibold">{prestNome(r.prestadorId)}</TableCell>
+                      <TableCell>{r.especialidade || <span className="text-muted-foreground">Todas</span>}</TableCell>
+                      <TableCell className="max-w-[220px] truncate">{procNome(r.procedimentoId) || <span className="text-muted-foreground">Todos</span>}</TableCell>
+                      <TableCell className="text-right font-semibold">{r.percentual.toLocaleString("pt-BR")}%</TableCell>
+                      <TableCell>{r.base === "liquido" ? "Líquido" : "Bruto"}</TableCell>
+                      <TableCell>{r.vigenciaInicio ? dateBR(r.vigenciaInicio) : <span className="text-muted-foreground">Sempre</span>}</TableCell>
+                      <TableCell className="text-right">{acoes(r)}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+            <ListaMovel ate="md">
               {lista.map((r) => (
-                <TableRow key={r.id} className="cursor-pointer" onClick={() => onNova({ ...r })}>
-                  <TableCell className="font-bold">{prestNome(r.prestadorId)}</TableCell>
-                  <TableCell>{r.especialidade || <span className="text-muted-foreground">Todas</span>}</TableCell>
-                  <TableCell className="max-w-[220px] truncate">{procNome(r.procedimentoId) || <span className="text-muted-foreground">Todos</span>}</TableCell>
-                  <TableCell className="text-right font-bold">{r.percentual.toLocaleString("pt-BR")}%</TableCell>
-                  <TableCell>{r.base === "liquido" ? "Líquido" : "Bruto"}</TableCell>
-                  <TableCell>{r.vigenciaInicio ? dateBR(r.vigenciaInicio) : <span className="text-muted-foreground">Sempre</span>}</TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex justify-end gap-1" onClick={(e) => e.stopPropagation()}>
-                      <Button variant="ghost" size="icon-sm" title="Editar" aria-label="Editar" onClick={() => onNova({ ...r })}>
-                        <Pencil />
-                      </Button>
-                      <ConfirmDelete
-                        what="esta regra de comissão"
-                        onConfirm={() => {
-                          remove("regrasComissao", r.id)
-                          toast.success("Regra excluída.")
-                        }}
-                      />
-                    </div>
-                  </TableCell>
-                </TableRow>
+                <ItemMovel
+                  key={r.id}
+                  titulo={prestNome(r.prestadorId)}
+                  detalhe={
+                    <>
+                      {procNome(r.procedimentoId) || "Todos os procedimentos"}
+                      <span className="block">{r.especialidade || "Todas as especialidades"}</span>
+                      <span className="block">Sobre o valor {r.base === "liquido" ? "líquido" : "bruto"} · {r.vigenciaInicio ? `desde ${dateBR(r.vigenciaInicio)}` : "sempre"}</span>
+                    </>
+                  }
+                  valor={`${r.percentual.toLocaleString("pt-BR")}%`}
+                  acoes={acoes(r)}
+                  onAbrir={() => onNova({ ...r })}
+                />
               ))}
-            </TableBody>
-          </Table>
+            </ListaMovel>
+          </>
         )}
       </div>
       <RegraDialog item={nova} onClose={() => onNova(null)} />
@@ -655,7 +746,7 @@ function RegraDialog({ item, onClose }: { item: RegraComissao | null; onClose: (
               />
             </Field>
             <Field label="Comissão (%) *" htmlFor="rgd-perc">
-              <Input id="rgd-perc" inputMode="decimal" value={perc} onChange={(e) => setPerc(e.target.value)} placeholder="Ex.: 30" className="h-8 text-[13px]" />
+              <Input id="rgd-perc" inputMode="decimal" value={perc} onChange={(e) => setPerc(e.target.value)} placeholder="Ex.: 30" />
             </Field>
             <Field label="Base de cálculo" htmlFor="rgd-base">
               <SimpleSelect
@@ -669,13 +760,13 @@ function RegraDialog({ item, onClose }: { item: RegraComissao | null; onClose: (
               />
             </Field>
             <Field label="Vigência a partir de" htmlFor="rgd-vig">
-              <Input id="rgd-vig" type="date" value={f.vigenciaInicio ?? ""} onChange={(e) => set("vigenciaInicio", e.target.value)} className="h-8 text-[13px]" />
+              <Input id="rgd-vig" type="date" value={f.vigenciaInicio ?? ""} onChange={(e) => set("vigenciaInicio", e.target.value)} />
             </Field>
           </div>
-          <p className="text-[12px] text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             Deixe especialidade e procedimento como “Todas/Todos” para a regra geral do profissional. Sem vigência, a regra vale para qualquer data.
           </p>
-          {erro && <p className="text-[12px] text-destructive">{erro}</p>}
+          {erro && <p className="text-sm text-destructive">{erro}</p>}
           <DialogFooter>
             <DialogClose render={<Button type="button" variant="outline">Cancelar</Button>} />
             <Button type="submit">Salvar</Button>

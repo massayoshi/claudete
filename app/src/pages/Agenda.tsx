@@ -1,4 +1,5 @@
 import * as React from "react"
+import { nomesCurtos } from "@/pages/paciente/util"
 import { toast } from "sonner"
 import {
   AlertTriangle,
@@ -40,13 +41,13 @@ import {
 import { STATUS_AGENDA, conflita } from "@/lib/agenda"
 import { remove, toISODate, todayISO, uid, upsert, useDB, type Agendamento, type Prestador, type StatusAgenda } from "@/lib/db"
 import { dateBR, fromMinutes, longDateBR, parseISO, toMinutes, weekdayBR } from "@/lib/format"
+import { useMediaQuery } from "@/lib/media"
 import { navigate, useQuery } from "@/lib/router"
 import { cn } from "@/lib/utils"
 
 type Vista = "dia" | "semana"
 
-const SLOT_H = 36 // px per slot
-const TIME_COL = 52 // px
+const SLOT_H = 40 // px per slot
 const VIEW_KEY = "odn-agenda-vista"
 const PREST_KEY = "odn-agenda-prestador"
 const ISO_RE = /^\d{4}-\d{2}-\d{2}$/
@@ -104,22 +105,6 @@ function layoutLanes(items: Agendamento[]): Map<string, { lane: number; lanes: n
   }
   flush()
   return out
-}
-
-function useMediaQuery(query: string): boolean {
-  const subscribe = React.useCallback(
-    (cb: () => void) => {
-      const m = window.matchMedia(query)
-      m.addEventListener("change", cb)
-      return () => m.removeEventListener("change", cb)
-    },
-    [query],
-  )
-  return React.useSyncExternalStore(
-    subscribe,
-    () => window.matchMedia(query).matches,
-    () => false,
-  )
 }
 
 function useNow(): number {
@@ -210,7 +195,10 @@ export default function Agenda() {
   }
 
   const prestMap = React.useMemo(() => new Map(db.prestadores.map((p) => [p.id, p])), [db.prestadores])
-  const pacMap = React.useMemo(() => new Map(db.pacientes.map((p) => [p.id, p])), [db.pacientes])
+  const pacMap = React.useMemo(() => {
+    const curto = nomesCurtos(db.pacientes)
+    return new Map(db.pacientes.map((p) => [p.id, { ...p, curto: curto(p.id) }]))
+  }, [db.pacientes])
 
   const doFiltro = db.agendamentos.filter((a) => prest === "todos" || a.prestadorId === prest)
 
@@ -230,7 +218,7 @@ export default function Agenda() {
         data,
         prestadorId: p.id,
         titulo: (
-          <span className="flex min-w-0 items-center justify-center gap-1.5">
+          <span className="flex min-w-0 items-center gap-2">
             <span className="size-2.5 shrink-0 rounded-full" style={{ background: p.cor }} />
             <span className="truncate">{p.apelido || p.nome}</span>
           </span>
@@ -251,7 +239,7 @@ export default function Agenda() {
           data,
           prestadorId: prest,
           titulo: (
-            <span className="flex min-w-0 items-center justify-center gap-1.5">
+            <span className="flex min-w-0 items-center gap-2">
               <span className="size-2.5 shrink-0 rounded-full" style={{ background: p?.cor }} />
               <span className="truncate">{cap(weekdayBR(data))}, {dateBR(data)}</span>
             </span>
@@ -337,45 +325,62 @@ export default function Agenda() {
     novoAgendamento(data, hora, pid)
   }
 
+  // "Novo agendamento" from the top bar or the search lands here as ?novo=1.
+  const pedirNovo = query.get("novo") === "1"
+  React.useEffect(() => {
+    if (!pedirNovo) return
+    novoBotao()
+    // Drop the flag (without a history entry) so going back or reloading doesn't reopen it.
+    const resto = new URLSearchParams(query)
+    resto.delete("novo")
+    window.location.replace("#/app/agenda" + (resto.size ? "?" + resto : ""))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pedirNovo])
+
   const passo = vista === "dia" ? 1 : 7
   const totalVisivel = colunas.reduce((s, c) => s + c.itens.filter((a) => a.status !== "desmarcado").length, 0)
   const subtitulo =
     vista === "dia"
-      ? `${cap(longDateBR(data))} · ${totalVisivel} agendamento(s)`
-      : `Semana de ${dateBR(diasSemana[0]).slice(0, 5)} a ${dateBR(diasSemana[diasSemana.length - 1])} · ${totalVisivel} agendamento(s)`
+      ? `${cap(isPhone ? weekdayBR(data) : longDateBR(data))} · ${totalVisivel} agendamento(s)`
+      : isPhone
+        ? `${dateBR(diasSemana[0]).slice(0, 5)} a ${dateBR(diasSemana[diasSemana.length - 1]).slice(0, 5)} · ${totalVisivel} agend.`
+        : `Semana de ${dateBR(diasSemana[0]).slice(0, 5)} a ${dateBR(diasSemana[diasSemana.length - 1])} · ${totalVisivel} agendamento(s)`
 
   const usarLista = vista === "semana" && isPhone
-  const colMin = vista === "dia" ? 150 : 110
+  // On phones two professionals fit side by side without scrolling. In the week, a day that may hold
+  // appointments side by side is a little wider.
+  const colMin = vista === "semana" ? (prest === "todos" && prestMap.size > 1 ? 127 : 110) : isPhone ? 140 : 150
+  const timeCol = isPhone ? 52 : 64
 
   return (
-    <div>
+    <div className="flex min-h-full flex-col md:h-full">
       <PageHeader title="Agenda" subtitle={subtitulo} icon={<CalendarDays />}>
-        <Button size="sm" onClick={novoBotao}>
+        <Button onClick={novoBotao}>
           <Plus /> Novo agendamento
         </Button>
       </PageHeader>
 
-      <div className="flex flex-col gap-3 p-4">
+      <div className="flex min-h-0 flex-1 flex-col gap-4 page-body md:pb-5!">
         {/* toolbar */}
         <div className="flex flex-wrap items-center gap-2">
           <Tabs value={vista} onValueChange={(v) => setVista(v === "semana" ? "semana" : "dia")}>
             <TabsList>
-              <TabsTrigger value="dia" className="px-3 text-[12px]">
+              <TabsTrigger value="dia" className="px-3">
                 Dia
               </TabsTrigger>
-              <TabsTrigger value="semana" className="px-3 text-[12px]">
+              <TabsTrigger value="semana" className="px-3">
                 Semana
               </TabsTrigger>
             </TabsList>
           </Tabs>
           <div className="flex items-center gap-1">
-            <Button variant="outline" size="icon-sm" aria-label={vista === "dia" ? "Dia anterior" : "Semana anterior"} onClick={() => irPara(addDays(data, -passo))}>
+            <Button variant="outline" size="icon" aria-label={vista === "dia" ? "Dia anterior" : "Semana anterior"} onClick={() => irPara(addDays(data, -passo))}>
               <ChevronLeft />
             </Button>
-            <Button variant="outline" size="sm" onClick={() => irPara(hoje)} disabled={vista === "dia" ? data === hoje : mondayOf(hoje) === semanaIni}>
+            <Button variant="outline" onClick={() => irPara(hoje)} disabled={vista === "dia" ? data === hoje : mondayOf(hoje) === semanaIni}>
               Hoje
             </Button>
-            <Button variant="outline" size="icon-sm" aria-label={vista === "dia" ? "Próximo dia" : "Próxima semana"} onClick={() => irPara(addDays(data, passo))}>
+            <Button variant="outline" size="icon" aria-label={vista === "dia" ? "Próximo dia" : "Próxima semana"} onClick={() => irPara(addDays(data, passo))}>
               <ChevronRight />
             </Button>
           </div>
@@ -383,14 +388,14 @@ export default function Agenda() {
             type="date"
             value={data}
             onChange={(e) => validISO(e.target.value) && irPara(e.target.value)}
-            className="h-8 w-[150px] bg-background text-[12px]"
+            className="w-[150px] sm:w-[160px]"
             aria-label="Ir para a data"
           />
-          <PrestadorSelect value={prest} onChange={setPrest} allLabel="Todos os profissionais" className="w-full sm:w-56" />
+          <PrestadorSelect value={prest} onChange={setPrest} allLabel="Todos os profissionais" className="w-auto min-w-0 flex-1 sm:w-56 sm:flex-none" />
         </div>
 
         {colunas.length === 0 ? (
-          <div className="rounded-[3px] border bg-background">
+          <div className="overflow-hidden rounded-xl border bg-card">
             <EmptyState text="Nenhum profissional ativo cadastrado.">
               <Button size="sm" variant="outline" onClick={() => navigate("/app/prestadores")}>
                 Cadastrar profissionais
@@ -410,11 +415,11 @@ export default function Agenda() {
             }}
           />
         ) : (
-          <div className="max-h-[calc(100dvh-190px)] min-h-[320px] overflow-auto rounded-[3px] border bg-background">
-            <div className="relative" style={{ minWidth: TIME_COL + colunas.length * colMin }}>
+          <div className="max-h-[70dvh] min-h-[360px] overflow-auto rounded-xl border bg-card md:max-h-none md:flex-1">
+            <div className="relative" style={{ minWidth: timeCol + colunas.length * colMin }}>
               {/* header */}
               <div className="sticky top-0 z-30 flex border-b bg-background">
-                <div className="sticky left-0 z-10 shrink-0 border-r bg-background" style={{ width: TIME_COL }} />
+                <div className="sticky left-0 z-10 shrink-0 border-r bg-background" style={{ width: timeCol }} />
                 {colunas.map((c) => (
                   <div key={c.key} className="min-w-0 flex-1 border-r last:border-r-0" style={{ minWidth: colMin }}>
                     <button
@@ -423,12 +428,12 @@ export default function Agenda() {
                       onClick={c.onHeader}
                       title={c.onHeader ? (vista === "semana" ? "Ver este dia" : "Ver só este profissional") : undefined}
                       className={cn(
-                        "flex w-full flex-col items-center px-2 py-1.5 text-center text-[12px] font-bold enabled:hover:bg-muted",
-                        c.hoje && vista === "semana" && "bg-primary/10 text-primary",
+                        "flex w-full flex-col px-3 py-2.5 text-left text-sm font-semibold enabled:hover:bg-muted",
+                        c.hoje && vista === "semana" && "bg-accent text-accent-foreground",
                       )}
                     >
                       <span className="w-full truncate">{c.titulo}</span>
-                      <span className="w-full truncate text-[11px] font-normal text-muted-foreground">
+                      <span className="w-full truncate text-xs font-normal text-muted-foreground">
                         {c.sub ?? `${c.itens.filter((a) => a.status !== "desmarcado").length} agend.`}
                       </span>
                     </button>
@@ -438,7 +443,7 @@ export default function Agenda() {
 
               {/* body */}
               <div className="flex">
-                <div className="sticky left-0 z-20 shrink-0 border-r bg-background" style={{ width: TIME_COL, height: alturaTotal }}>
+                <div className="sticky left-0 z-20 shrink-0 border-r bg-background" style={{ width: timeCol, height: alturaTotal }}>
                   {Array.from({ length: nSlots }, (_, i) => {
                     const m = gridIni + i * slot
                     const fora = m < horaIni || m >= horaFim
@@ -446,8 +451,8 @@ export default function Agenda() {
                       <div
                         key={i}
                         className={cn(
-                          "border-b pr-1.5 pt-0.5 text-right text-[11px] text-muted-foreground",
-                          m % 60 === 0 && "font-bold text-foreground",
+                          "border-b pt-1 pr-2 text-right text-xs text-muted-foreground tabular-nums",
+                          m % 60 === 0 && "font-medium text-foreground",
                           fora && "bg-muted/60",
                         )}
                         style={{ height: SLOT_H }}
@@ -482,7 +487,7 @@ export default function Agenda() {
         )}
 
         {/* legend */}
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
           {(Object.keys(STATUS_AGENDA) as StatusAgenda[]).map((s) => (
             <span key={s} className="flex items-center gap-1">
               <span className="size-2 rounded-full" style={{ background: STATUS_AGENDA[s].color }} />
@@ -527,7 +532,7 @@ function ColunaGrade({
   agora: number | null
   mostrarPrest: boolean
   prestMap: Map<string, Prestador>
-  pacMap: Map<string, { nome: string; celular?: string; telefone?: string }>
+  pacMap: Map<string, { nome: string; curto: string; celular?: string; telefone?: string }>
   onSlot: (hora: string) => void
   onEdit: (a: Agendamento) => void
 }) {
@@ -552,7 +557,7 @@ function ColunaGrade({
             onClick={() => onSlot(hora)}
             aria-label={`Agendar ${dateBR(col.data)} às ${hora}${nomePrest ? ` com ${nomePrest}` : ""}`}
             className={cn(
-              "group/slot flex w-full items-start justify-end border-b px-1 text-[10px] text-transparent outline-none hover:bg-primary/10 hover:text-primary focus-visible:bg-primary/10 focus-visible:text-primary",
+              "group/slot flex w-full items-start justify-end border-b px-1 text-xs text-transparent outline-none hover:bg-primary/10 hover:text-primary focus-visible:bg-primary/10 focus-visible:text-primary",
               m % 60 === 0 && "border-b-border",
               fora && "bg-muted/60",
             )}
@@ -587,6 +592,8 @@ function ColunaGrade({
         const nome = pac?.nome ?? "Paciente removido"
         const fim = fromMinutes(ini + a.duracao)
         const compacto = h < 44
+        // The status is a pill on wide cards, a line of its own on medium ones and a dot on narrow or short ones.
+        const linhaStatus = h >= (mostrarPrest ? 76 : 56)
         const tooltip = [
           `${a.hora}–${fim} · ${nome}`,
           pr ? pr.apelido || pr.nome : "",
@@ -603,8 +610,9 @@ function ColunaGrade({
             onClick={() => onEdit(a)}
             title={tooltip}
             className={cn(
-              "absolute z-10 flex flex-col overflow-hidden rounded-[3px] border border-l-[4px] px-1.5 text-left text-[11px] leading-tight shadow-xs outline-none transition-shadow hover:z-20 hover:shadow-md focus-visible:z-20 focus-visible:ring-2 focus-visible:ring-ring",
-              compacto ? "justify-center py-0" : "py-1",
+              "@container absolute z-10 flex flex-col overflow-hidden rounded-md border border-l-[3px] text-left text-xs leading-tight shadow-xs outline-none transition-shadow hover:z-20 hover:shadow-md focus-visible:z-20 focus-visible:ring-2 focus-visible:ring-ring",
+              n > 1 ? "pr-px pl-1" : "px-2",
+              compacto ? "justify-center py-0" : h < 64 ? "py-0.5 [&>*]:shrink-0" : "py-1 [&>*]:shrink-0",
               a.status === "desmarcado" && "opacity-55",
             )}
             style={{
@@ -618,31 +626,62 @@ function ColunaGrade({
             }}
           >
             {compacto ? (
-              <span className="flex min-w-0 items-center gap-1">
-                <span className="size-2 shrink-0 rounded-full" style={{ background: st.color }} />
-                <span className="font-bold">{a.hora}</span>
-                <span className={cn("truncate", a.status === "desmarcado" && "line-through")}>{nome}</span>
+              // Side by side with another appointment: time over name, or only the name when there is one line.
+              <span className="flex min-w-0 flex-wrap items-center gap-x-1 @min-[92px]:flex-nowrap">
+                <span className="flex shrink-0 items-center gap-0.5 @min-[92px]:gap-1">
+                  <span className="size-1.5 shrink-0 rounded-full @min-[92px]:size-2" style={{ background: st.color }} />
+                  <span className={cn("font-semibold", h < 36 && "hidden @min-[92px]:inline")}>{a.hora}</span>
+                </span>
+                <span
+                  className={cn(
+                    "min-w-0 truncate @min-[92px]:basis-auto",
+                    h < 36 ? "flex-1" : "basis-full",
+                    a.status === "desmarcado" && "line-through",
+                  )}
+                >
+                  {pac?.curto ?? nome}
+                </span>
               </span>
             ) : (
               <>
-                <span className="flex min-w-0 items-center justify-between gap-1">
-                  <span className="shrink-0 font-bold text-foreground">
+                <span className="flex min-w-0 items-center justify-between gap-0.5 @min-[92px]:gap-1">
+                  <span className="shrink-0 font-semibold text-foreground">
                     {a.hora}
-                    <span className="font-normal text-muted-foreground">–{fim}</span>
+                    <span className="hidden font-normal text-muted-foreground @min-[92px]:inline">–{fim}</span>
                   </span>
-                  {h >= 56 ? (
-                    <span className="min-w-0 truncate [&>*]:max-w-full [&>*]:truncate">
+                  {h >= 56 && (
+                    <span className="hidden shrink-0 rounded-full bg-card @min-[190px]:block">
                       <StatusPill tone={st.tone}>{st.label}</StatusPill>
                     </span>
-                  ) : (
-                    <span className="size-2 shrink-0 rounded-full" style={{ background: st.color }} title={st.label} />
                   )}
+                  <span
+                    className={cn(
+                      "size-1.5 shrink-0 rounded-full @min-[92px]:size-2",
+                      linhaStatus ? "@min-[92px]:hidden" : h >= 56 && "@min-[190px]:hidden",
+                    )}
+                    style={{ background: st.color }}
+                    title={st.label}
+                  />
                 </span>
-                <span className={cn("truncate text-[12px] font-bold text-foreground", a.status === "desmarcado" && "line-through")}>
-                  {nome}
+                <span
+                  className={cn(
+                    "text-xs leading-tight font-semibold tracking-tight break-words text-foreground @min-[92px]:tracking-normal @min-[92px]:line-clamp-1 @min-[92px]:text-sm @min-[92px]:leading-tight",
+                    h >= 56 ? "line-clamp-2" : "line-clamp-1",
+                    a.status === "desmarcado" && "line-through",
+                  )}
+                >
+                  {pac?.curto ?? nome}
                 </span>
-                {mostrarPrest && pr && h >= 60 && <span className="truncate text-muted-foreground">{pr.apelido || pr.nome}</span>}
-                {a.observacao && h >= 76 && <span className="truncate text-muted-foreground italic">{a.observacao}</span>}
+                {linhaStatus && (
+                  <span className="hidden min-w-0 items-center gap-1 text-foreground @min-[92px]:flex @min-[190px]:hidden">
+                    <span className="size-2 shrink-0 rounded-full" style={{ background: st.color }} />
+                    <span className="truncate">{st.label}</span>
+                  </span>
+                )}
+                {mostrarPrest && pr && h >= 60 && (
+                  <span className={cn("truncate text-muted-foreground", h < 76 && "hidden @min-[92px]:block")}>{pr.apelido || pr.nome}</span>
+                )}
+                {a.observacao && h >= 92 && <span className="truncate text-muted-foreground italic">{a.observacao}</span>}
               </>
             )}
           </button>
@@ -664,7 +703,7 @@ function ListaSemana({
 }: {
   colunas: Coluna[]
   prestMap: Map<string, Prestador>
-  pacMap: Map<string, { nome: string }>
+  pacMap: Map<string, { nome: string; curto: string }>
   onEdit: (a: Agendamento) => void
   onNovo: (data: string) => void
   onDia: (data: string) => void
@@ -674,14 +713,14 @@ function ListaSemana({
       {colunas.map((c) => {
         const itens = [...c.itens].sort((a, b) => a.hora.localeCompare(b.hora))
         return (
-          <section key={c.key} className={cn("rounded-[3px] border bg-background", c.hoje && "border-primary")}>
+          <section key={c.key} className={cn("overflow-hidden rounded-xl border bg-card", c.hoje && "border-primary")}>
             <div className={cn("flex items-center justify-between gap-2 border-b px-3 py-2", c.hoje && "bg-primary/10")}>
               <button type="button" className="min-w-0 text-left" onClick={() => onDia(c.data)}>
-                <span className={cn("block truncate text-[13px] font-bold", c.hoje && "text-primary")}>
+                <span className={cn("block truncate text-sm font-semibold", c.hoje && "text-primary")}>
                   {cap(weekdayBR(c.data))}, {dateBR(c.data)}
                   {c.hoje && " · Hoje"}
                 </span>
-                <span className="block text-[11px] text-muted-foreground">
+                <span className="block text-xs text-muted-foreground">
                   {itens.filter((a) => a.status !== "desmarcado").length} agendamento(s)
                 </span>
               </button>
@@ -690,7 +729,7 @@ function ListaSemana({
               </Button>
             </div>
             {itens.length === 0 ? (
-              <p className="px-3 py-3 text-[12px] text-muted-foreground">Sem agendamentos.</p>
+              <p className="px-3 py-3 text-sm text-muted-foreground">Sem agendamentos.</p>
             ) : (
               <ul className="divide-y">
                 {itens.map((a) => {
@@ -703,13 +742,13 @@ function ListaSemana({
                         onClick={() => onEdit(a)}
                         className={cn("flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-muted", a.status === "desmarcado" && "opacity-60")}
                       >
-                        <span className="w-11 shrink-0 text-[13px] font-bold">{a.hora}</span>
+                        <span className="w-11 shrink-0 text-sm font-semibold">{a.hora}</span>
                         <span className="h-8 w-1 shrink-0 rounded-full" style={{ background: pr?.cor ?? "#ccc" }} />
                         <span className="min-w-0 flex-1">
-                          <span className={cn("block truncate text-[13px]", a.status === "desmarcado" && "line-through")}>
-                            {pacMap.get(a.pacienteId)?.nome ?? "Paciente removido"}
+                          <span className={cn("block text-sm wrap-anywhere", a.status === "desmarcado" && "line-through")}>
+                            {pacMap.get(a.pacienteId)?.curto ?? "Paciente removido"}
                           </span>
-                          <span className="block truncate text-[11px] text-muted-foreground">
+                          <span className="block truncate text-xs text-muted-foreground">
                             {pr?.apelido || pr?.nome || "Sem profissional"} · {a.duracao} min
                           </span>
                         </span>
@@ -832,7 +871,7 @@ function AgendamentoDialog({ draft, onClose }: { draft: Draft | null; onClose: (
 
   return (
     <Dialog open={!!draft} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-xl">
+      <DialogContent className="sm:max-w-xl">
         <form
           className="grid gap-4"
           onSubmit={(e) => {
@@ -841,11 +880,11 @@ function AgendamentoDialog({ draft, onClose }: { draft: Draft | null; onClose: (
           }}
         >
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-[15px] font-bold">
+            <DialogTitle className="flex items-center gap-2 text-base font-semibold">
               <CalendarCheck className="size-5 text-primary" />
               {f.novo ? "Novo agendamento" : "Editar agendamento"}
             </DialogTitle>
-            <DialogDescription className="text-[12px]">
+            <DialogDescription className="text-sm">
               {validISO(f.data) ? cap(longDateBR(f.data)) : "Defina a data"}
               {horaOk && ` · ${f.hora}${fim ? `–${fim}` : ""}`}
             </DialogDescription>
@@ -861,7 +900,8 @@ function AgendamentoDialog({ draft, onClose }: { draft: Draft | null; onClose: (
                   variant={f.status === q.status ? "secondary" : "outline"}
                   disabled={f.status === q.status}
                   onClick={() => salvar(q.status)}
-                  style={{ color: STATUS_AGENDA[q.status].color }}
+                  style={{ "--cor": STATUS_AGENDA[q.status].color } as React.CSSProperties}
+                  className="[&_svg]:text-(--cor)"
                 >
                   {q.icon} {q.label}
                 </Button>
@@ -894,9 +934,9 @@ function AgendamentoDialog({ draft, onClose }: { draft: Draft | null; onClose: (
                   </Button>
                 </div>
               </Field>
-              {erros.pacienteId && <span className="text-[12px] text-destructive">{erros.pacienteId}</span>}
+              {erros.pacienteId && <span className="text-sm text-destructive">{erros.pacienteId}</span>}
               {novoPac && (
-                <div className="mt-1 flex flex-col gap-2 rounded-[3px] border border-dashed bg-muted/40 p-2 sm:flex-row sm:items-end">
+                <div className="mt-1 flex flex-col gap-2 rounded-lg border border-dashed bg-muted/40 p-2 sm:flex-row sm:items-end">
                   <Field label="Nome do novo paciente" htmlFor="ag-novo-nome" className="flex-1">
                     <Input
                       id="ag-novo-nome"
@@ -909,7 +949,7 @@ function AgendamentoDialog({ draft, onClose }: { draft: Draft | null; onClose: (
                           criarPaciente()
                         }
                       }}
-                      className="h-8 bg-background text-[13px]"
+                      className="bg-background"
                     />
                   </Field>
                   <Field label="Celular" htmlFor="ag-novo-cel" className="sm:w-40">
@@ -918,14 +958,14 @@ function AgendamentoDialog({ draft, onClose }: { draft: Draft | null; onClose: (
                       value={novoPac.celular}
                       inputMode="tel"
                       onChange={(e) => setNovoPac({ ...novoPac, celular: e.target.value })}
-                      className="h-8 bg-background text-[13px]"
+                      className="bg-background"
                     />
                   </Field>
                   <div className="flex gap-2">
-                    <Button type="button" size="sm" className="h-8" onClick={criarPaciente}>
+                    <Button type="button" size="sm" onClick={criarPaciente}>
                       Adicionar
                     </Button>
-                    <Button type="button" size="sm" variant="ghost" className="h-8" onClick={() => setNovoPac(null)}>
+                    <Button type="button" size="sm" variant="ghost" onClick={() => setNovoPac(null)}>
                       Cancelar
                     </Button>
                   </div>
@@ -942,7 +982,7 @@ function AgendamentoDialog({ draft, onClose }: { draft: Draft | null; onClose: (
                   className={cn(erros.prestadorId && "border-destructive")}
                 />
               </Field>
-              {erros.prestadorId && <span className="text-[12px] text-destructive">{erros.prestadorId}</span>}
+              {erros.prestadorId && <span className="text-sm text-destructive">{erros.prestadorId}</span>}
             </div>
 
             <Field label="Status" htmlFor="ag-status">
@@ -962,10 +1002,10 @@ function AgendamentoDialog({ draft, onClose }: { draft: Draft | null; onClose: (
                   value={f.data}
                   onChange={(e) => set("data", e.target.value)}
                   aria-invalid={!!erros.data || undefined}
-                  className="h-8 text-[13px]"
+                 
                 />
               </Field>
-              {erros.data && <span className="text-[12px] text-destructive">{erros.data}</span>}
+              {erros.data && <span className="text-sm text-destructive">{erros.data}</span>}
             </div>
 
             <div className="grid grid-cols-2 gap-3">
@@ -978,10 +1018,10 @@ function AgendamentoDialog({ draft, onClose }: { draft: Draft | null; onClose: (
                     value={f.hora}
                     onChange={(e) => set("hora", e.target.value.slice(0, 5))}
                     aria-invalid={!!erros.hora || undefined}
-                    className="h-8 text-[13px]"
+                   
                   />
                 </Field>
-                {erros.hora && <span className="text-[12px] text-destructive">{erros.hora}</span>}
+                {erros.hora && <span className="text-sm text-destructive">{erros.hora}</span>}
               </div>
               <div className="flex flex-col gap-1">
                 <Field label="Duração (min) *" htmlFor="ag-dur">
@@ -994,10 +1034,10 @@ function AgendamentoDialog({ draft, onClose }: { draft: Draft | null; onClose: (
                     value={f.duracao}
                     onChange={(e) => set("duracao", e.target.value)}
                     aria-invalid={!!erros.duracao || undefined}
-                    className="h-8 text-[13px]"
+                   
                   />
                 </Field>
-                {erros.duracao && <span className="text-[12px] text-destructive">{erros.duracao}</span>}
+                {erros.duracao && <span className="text-sm text-destructive">{erros.duracao}</span>}
               </div>
             </div>
 
@@ -1007,7 +1047,7 @@ function AgendamentoDialog({ draft, onClose }: { draft: Draft | null; onClose: (
                 value={f.observacao}
                 onChange={(e) => set("observacao", e.target.value)}
                 rows={2}
-                className="min-h-14 text-[13px] md:text-[13px]"
+                className="min-h-14 text-sm md:text-sm"
                 placeholder="Ex.: retorno, trazer exames…"
               />
             </Field>
@@ -1016,7 +1056,7 @@ function AgendamentoDialog({ draft, onClose }: { draft: Draft | null; onClose: (
           {choque && (
             <div
               role="alert"
-              className="flex items-start gap-2 rounded-[3px] border border-warning/50 bg-warning/10 p-2 text-[12px] text-[#7a5500]"
+              className="flex items-start gap-2 rounded-lg border border-warning/50 bg-warning/10 p-2 text-sm text-warning"
             >
               <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" />
               <span>

@@ -14,7 +14,16 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { ConfirmDelete, EmptyState, Field, PageHeader, SimpleSelect, StatusPill } from "@/components/common"
+import {
+  ConfirmDelete,
+  EmptyState,
+  Field,
+  ItemMovel,
+  ListaMovel,
+  PageHeader,
+  SimpleSelect,
+  StatusPill,
+} from "@/components/common"
 import { remove, uid, upsert, useDB, type Fornecedor } from "@/lib/db"
 import { matches } from "@/lib/format"
 import { cn } from "@/lib/utils"
@@ -51,33 +60,59 @@ export default function Fornecedores() {
 
   const ativos = db.fornecedores.filter((f) => f.ativo).length
 
+  const acoes = (f: Fornecedor) => (
+    <div className="flex justify-end gap-1" onClick={(e) => e.stopPropagation()}>
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        title={f.ativo ? "Desativar" : "Reativar"}
+        aria-label={f.ativo ? "Desativar" : "Reativar"}
+        onClick={() => alternar(f)}
+      >
+        {f.ativo ? <PowerOff /> : <Power />}
+      </Button>
+      <Button variant="ghost" size="icon-sm" title="Editar" aria-label="Editar" onClick={() => setEdit({ ...f })}>
+        <Pencil />
+      </Button>
+      {!emUso.has(f.id) && (
+        <ConfirmDelete
+          what={`o fornecedor "${f.nome}"`}
+          onConfirm={() => {
+            remove("fornecedores", f.id)
+            toast.success("Fornecedor excluído.")
+          }}
+        />
+      )}
+    </div>
+  )
+
   return (
     <div className="min-w-0">
       <PageHeader title="Fornecedores" subtitle={`${ativos} ativo(s)`} icon={<Truck />}>
-        <Button size="sm" onClick={() => setEdit(novo())}>
+        <Button onClick={() => setEdit(novo())}>
           <Plus /> Novo fornecedor
         </Button>
       </PageHeader>
 
-      <div className="flex flex-col gap-3 p-4">
+      <div className="flex flex-col gap-4 page-body">
         <div className="flex flex-wrap items-center gap-3">
-          <div className="relative w-full sm:w-72">
+          <div className="relative w-full sm:w-80">
             <Search className="pointer-events-none absolute top-1/2 left-2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="Buscar por nome, segmento, CPF/CNPJ…"
-              className="h-8 pl-8 text-[12px]"
+              className="pl-8"
               aria-label="Buscar fornecedores"
             />
           </div>
-          <label className="flex items-center gap-2 text-[12px] text-muted-foreground">
+          <label className="flex items-center gap-2 text-sm text-muted-foreground">
             <Checkbox checked={inativos} onCheckedChange={(c) => setInativos(!!c)} />
             Visualizar inativos
           </label>
         </div>
 
-        <div className="overflow-x-auto rounded-[3px] border bg-background">
+        <div className="overflow-x-auto rounded-xl border bg-card">
           {lista.length === 0 ? (
             <EmptyState text={q ? "Nenhum fornecedor encontrado." : "Nenhum fornecedor cadastrado."}>
               {!q && (
@@ -87,62 +122,61 @@ export default function Fornecedores() {
               )}
             </EmptyState>
           ) : (
-            <Table className="text-[13px]">
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Nome</TableHead>
-                  <TableHead>Segmento</TableHead>
-                  <TableHead>CPF/CNPJ</TableHead>
-                  <TableHead>Telefone</TableHead>
-                  <TableHead>E-mail</TableHead>
-                  <TableHead>Situação</TableHead>
-                  <TableHead className="w-28 text-right">Ações</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
+            <>
+              <div className="hidden lg:block">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Nome / segmento</TableHead>
+                      <TableHead>CPF/CNPJ</TableHead>
+                      <TableHead>Contato</TableHead>
+                      <TableHead>Situação</TableHead>
+                      <TableHead className="w-28 text-right">Ações</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {lista.map((f) => (
+                      <TableRow key={f.id} className={cn("cursor-pointer", !f.ativo && "opacity-60")} onClick={() => setEdit({ ...f })}>
+                        <TableCell className="w-[50%] max-w-0 whitespace-normal wrap-anywhere">
+                          <span className="block font-semibold">{f.nome}</span>
+                          {f.segmento && <span className="block text-xs text-muted-foreground">{f.segmento}</span>}
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap">{f.documento}</TableCell>
+                        <TableCell className="w-[50%] max-w-0 whitespace-normal wrap-anywhere">
+                          {f.telefone && <span className="block">{f.telefone}</span>}
+                          {f.email && <span className="block text-xs text-muted-foreground">{f.email}</span>}
+                        </TableCell>
+                        <TableCell>
+                          <StatusPill tone={f.ativo ? "ok" : "muted"}>{f.ativo ? "Ativo" : "Inativo"}</StatusPill>
+                        </TableCell>
+                        <TableCell className="text-right">{acoes(f)}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+              <ListaMovel>
                 {lista.map((f) => (
-                  <TableRow key={f.id} className={cn("cursor-pointer", !f.ativo && "opacity-60")} onClick={() => setEdit({ ...f })}>
-                    <TableCell className="max-w-[220px] truncate font-bold" title={f.nome}>{f.nome}</TableCell>
-                    <TableCell className="text-[12px]">{f.segmento || <span className="text-muted-foreground">—</span>}</TableCell>
-                    <TableCell className="whitespace-nowrap">{f.documento}</TableCell>
-                    <TableCell className="whitespace-nowrap">{f.telefone}</TableCell>
-                    <TableCell className="max-w-[200px] truncate" title={f.email}>{f.email}</TableCell>
-                    <TableCell>
-                      <StatusPill tone={f.ativo ? "ok" : "muted"}>{f.ativo ? "Ativo" : "Inativo"}</StatusPill>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <div className="flex justify-end gap-1" onClick={(e) => e.stopPropagation()}>
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          title={f.ativo ? "Desativar" : "Reativar"}
-                          aria-label={f.ativo ? "Desativar" : "Reativar"}
-                          onClick={() => alternar(f)}
-                        >
-                          {f.ativo ? <PowerOff /> : <Power />}
-                        </Button>
-                        <Button variant="ghost" size="icon-sm" title="Editar" aria-label="Editar" onClick={() => setEdit({ ...f })}>
-                          <Pencil />
-                        </Button>
-                        {!emUso.has(f.id) && (
-                          <ConfirmDelete
-                            what={`o fornecedor "${f.nome}"`}
-                            onConfirm={() => {
-                              remove("fornecedores", f.id)
-                              toast.success("Fornecedor excluído.")
-                            }}
-                          />
-                        )}
-                      </div>
-                    </TableCell>
-                  </TableRow>
+                  <ItemMovel
+                    key={f.id}
+                    titulo={f.nome}
+                    detalhe={
+                      <>
+                        {[f.segmento, f.documento].filter(Boolean).join(" · ")}
+                        <span className="block">{[f.telefone, f.email].filter(Boolean).join(" · ")}</span>
+                      </>
+                    }
+                    status={<StatusPill tone={f.ativo ? "ok" : "muted"}>{f.ativo ? "Ativo" : "Inativo"}</StatusPill>}
+                    acoes={acoes(f)}
+                    onAbrir={() => setEdit({ ...f })}
+                  />
                 ))}
-              </TableBody>
-            </Table>
+              </ListaMovel>
+            </>
           )}
         </div>
         {lista.some((f) => emUso.has(f.id)) && (
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             Fornecedores com contas a pagar ou serviços protéticos vinculados não podem ser excluídos; desative-os para tirá-los das listas.
           </p>
         )}
@@ -203,32 +237,32 @@ function FornecedorDialog({ item, onClose }: { item: Fornecedor | null; onClose:
           </DialogHeader>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Nome *" htmlFor="fo-nome" className="sm:col-span-2">
-              <Input id="fo-nome" value={f.nome} onChange={(e) => set("nome", e.target.value)} autoFocus className="h-8 text-[13px]" />
+              <Input id="fo-nome" value={f.nome} onChange={(e) => set("nome", e.target.value)} autoFocus />
             </Field>
             <Field label="Segmento" htmlFor="fo-seg">
               <SimpleSelect id="fo-seg" value={f.segmento ?? ""} onChange={(v) => set("segmento", v)} options={segmentos} placeholder="Selecione o segmento" />
             </Field>
             <Field label="CPF/CNPJ" htmlFor="fo-doc">
-              <Input id="fo-doc" value={f.documento ?? ""} onChange={(e) => set("documento", e.target.value)} className="h-8 text-[13px]" />
+              <Input id="fo-doc" value={f.documento ?? ""} onChange={(e) => set("documento", e.target.value)} />
             </Field>
             <Field label="Telefone" htmlFor="fo-tel">
-              <Input id="fo-tel" type="tel" value={f.telefone ?? ""} onChange={(e) => set("telefone", e.target.value)} className="h-8 text-[13px]" />
+              <Input id="fo-tel" type="tel" value={f.telefone ?? ""} onChange={(e) => set("telefone", e.target.value)} />
             </Field>
             <Field label="E-mail" htmlFor="fo-email">
-              <Input id="fo-email" type="email" value={f.email ?? ""} onChange={(e) => set("email", e.target.value)} className="h-8 text-[13px]" />
+              <Input id="fo-email" type="email" value={f.email ?? ""} onChange={(e) => set("email", e.target.value)} />
             </Field>
             <Field label="Endereço" htmlFor="fo-end" className="sm:col-span-2">
-              <Input id="fo-end" value={f.endereco ?? ""} onChange={(e) => set("endereco", e.target.value)} className="h-8 text-[13px]" />
+              <Input id="fo-end" value={f.endereco ?? ""} onChange={(e) => set("endereco", e.target.value)} />
             </Field>
             <Field label="Observações" htmlFor="fo-obs" className="sm:col-span-2">
-              <Textarea id="fo-obs" value={f.obs ?? ""} onChange={(e) => set("obs", e.target.value)} rows={2} className="text-[13px]" />
+              <Textarea id="fo-obs" value={f.obs ?? ""} onChange={(e) => set("obs", e.target.value)} rows={2} className="text-sm" />
             </Field>
-            <label className="flex items-center gap-2 text-[13px] sm:col-span-2">
+            <label className="flex items-center gap-2 text-sm sm:col-span-2">
               <Checkbox checked={f.ativo} onCheckedChange={(c) => set("ativo", !!c)} />
               Ativo (aparece nas listas de seleção)
             </label>
           </div>
-          {erro && <p className="text-[12px] text-destructive">{erro}</p>}
+          {erro && <p className="text-sm text-destructive">{erro}</p>}
           <DialogFooter>
             <DialogClose render={<Button type="button" variant="outline">Cancelar</Button>} />
             <Button type="submit">Salvar</Button>

@@ -1,4 +1,5 @@
 import * as React from "react"
+import { nomesCurtos, nomeBusca } from "@/pages/paciente/util"
 import { toast } from "sonner"
 import {
   Ban,
@@ -37,9 +38,11 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import {
-  ConfirmDelete,
+  ConfirmDeleteDialog,
   EmptyState,
   Field,
+  ItemMovel,
+  ListaMovel,
   PacienteSelect,
   PageHeader,
   PrestadorSelect,
@@ -168,6 +171,7 @@ function imprimirOrcamento(db: DB, t: Tratamento) {
 
 export default function Tratamentos() {
   const db = useDB()
+  const nomeCurto = React.useMemo(() => nomesCurtos(db.pacientes), [db.pacientes])
   const query = useQuery()
   const qPaciente = query.get("paciente") ?? ""
   const pacienteFiltro = db.pacientes.some((p) => p.id === qPaciente) ? qPaciente : ""
@@ -178,6 +182,7 @@ export default function Tratamentos() {
   const [q, setQ] = React.useState("")
   const [edit, setEdit] = React.useState<Tratamento | null>(null)
   const [aprovar, setAprovar] = React.useState<Tratamento | null>(null)
+  const [excluindo, setExcluindo] = React.useState<Tratamento | null>(null)
   const [finalizar, setFinalizar] = React.useState<Tratamento | null>(null)
 
   const pac = (id: string) => db.pacientes.find((p) => p.id === id)
@@ -187,7 +192,7 @@ export default function Tratamentos() {
     .filter((t) => !pacienteFiltro || t.pacienteId === pacienteFiltro)
     .filter((t) => situacao === "todos" || t.situacao === situacao)
     .filter((t) => prestador === "todos" || t.prestadorId === prestador)
-    .filter((t) => !q || matches(t.titulo, q) || matches(pac(t.pacienteId)?.nome, q) || matches(t.guia, q))
+    .filter((t) => !q || matches(t.titulo, q) || matches(nomeBusca(pac(t.pacienteId)), q) || matches(t.guia, q))
     .sort((a, b) => b.abertura.localeCompare(a.abertura) || a.titulo.localeCompare(b.titulo))
 
   const totalLista = lista.reduce((s, t) => s + totais(db, t).total, 0)
@@ -227,6 +232,63 @@ export default function Tratamentos() {
     toast.success(mantidos ? `Tratamento excluído. ${mantidos} item(ns) já faturado(s) foram mantidos na ficha clínica.` : "Tratamento excluído.")
   }
 
+  const acoes = (t: Tratamento) => (
+    <div className="flex justify-end gap-1">
+      {t.situacao === "pendente" && (
+        <Button variant="outline" size="sm" onClick={() => setAprovar(t)}>
+          <ThumbsUp /> Aprovar
+        </Button>
+      )}
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={
+            <Button variant="ghost" size="icon-sm" aria-label={`Ações para ${t.titulo}`} title="Mais ações">
+              <MoreVertical />
+            </Button>
+          }
+        />
+        <DropdownMenuContent align="end" className="w-52">
+          <DropdownMenuItem onClick={() => setEdit({ ...t })}>
+            <Pencil /> Editar
+          </DropdownMenuItem>
+          {t.situacao === "pendente" && (
+            <DropdownMenuItem onClick={() => setAprovar(t)}>
+              <ThumbsUp /> Aprovar
+            </DropdownMenuItem>
+          )}
+          {(t.situacao === "pendente" || t.situacao === "aprovado") && (
+            <>
+              <DropdownMenuItem onClick={() => setFinalizar(t)}>
+                <CircleCheck /> Finalizar
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setSituacaoT(t, "interrompido", "Tratamento interrompido.")}>
+                <Ban /> Interromper
+              </DropdownMenuItem>
+            </>
+          )}
+          {(t.situacao === "finalizado" || t.situacao === "interrompido") && (
+            <DropdownMenuItem
+              onClick={() => setSituacaoT(t, t.aprovadoEm ? "aprovado" : "pendente", "Tratamento reaberto.")}
+            >
+              <RotateCcw /> Reabrir
+            </DropdownMenuItem>
+          )}
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onClick={() => imprimirOrcamento(db, t)}>
+            <Printer /> Imprimir orçamento
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => navigate("/app/ficha?paciente=" + encodeURIComponent(t.pacienteId))}>
+            <Stethoscope /> Ficha clínica
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem variant="destructive" onClick={() => setExcluindo(t)}>
+            <Trash2 /> Excluir
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  )
+
   return (
     <div>
       <PageHeader
@@ -234,12 +296,12 @@ export default function Tratamentos() {
         subtitle={pacienteNome ? `Planos e orçamentos de ${pacienteNome}` : "Planos de tratamento e orçamentos"}
         icon={<ClipboardCheck />}
       >
-        <Button size="sm" onClick={() => setEdit(novo())}>
+        <Button onClick={() => setEdit(novo())}>
           <Plus /> Novo tratamento
         </Button>
       </PageHeader>
 
-      <div className="flex flex-col gap-3 p-4">
+      <div className="flex flex-col gap-4 page-body">
         <div className="flex flex-wrap items-end gap-3">
           <Field label="Situação" htmlFor="tr-sit" className="w-[150px]">
             <SimpleSelect
@@ -266,7 +328,7 @@ export default function Tratamentos() {
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
                 placeholder="Paciente, tratamento ou guia…"
-                className="h-8 pl-8 text-[12px]"
+                className="pl-8"
               />
             </div>
           </Field>
@@ -277,7 +339,7 @@ export default function Tratamentos() {
           )}
         </div>
 
-        <div className="overflow-x-auto rounded-[3px] border bg-background">
+        <div className="overflow-x-auto rounded-xl border bg-card">
           {lista.length === 0 ? (
             <EmptyState text="Nenhum tratamento encontrado com os filtros atuais.">
               <Button size="sm" variant="outline" onClick={() => setEdit(novo())}>
@@ -285,123 +347,109 @@ export default function Tratamentos() {
               </Button>
             </EmptyState>
           ) : (
-            <Table className="text-[13px]">
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Abertura</TableHead>
-                  <TableHead>Tratamento</TableHead>
-                  <TableHead>Convênio</TableHead>
-                  <TableHead>Guia</TableHead>
-                  <TableHead>Unidade</TableHead>
-                  <TableHead>Prestador</TableHead>
-                  <TableHead>Paciente</TableHead>
-                  <TableHead>Situação</TableHead>
-                  <TableHead className="text-right">Total</TableHead>
-                  <TableHead className="text-right">Ações</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
+            <>
+              <div className="hidden lg:block">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Tratamento</TableHead>
+                      <TableHead>Paciente</TableHead>
+                      <TableHead>Convênio</TableHead>
+                      <TableHead>Prestador</TableHead>
+                      <TableHead>Situação</TableHead>
+                      <TableHead className="text-right">Total</TableHead>
+                      <TableHead className="text-right">Ações</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {lista.map((t) => {
+                      const st = SITUACOES[t.situacao]
+                      const n = itensDe(db, t).length
+                      const pr = db.prestadores.find((p) => p.id === t.prestadorId)
+                      return (
+                        <TableRow key={t.id} className="cursor-pointer" onClick={() => setEdit({ ...t })}>
+                          <TableCell className="w-[40%] max-w-0">
+                            <span className="block truncate font-semibold" title={t.titulo}>{t.titulo}</span>
+                            <span className="block truncate text-xs text-muted-foreground">{dateBR(t.abertura)} · {n} proced.</span>
+                          </TableCell>
+                          <TableCell className="w-[35%] max-w-0 whitespace-normal wrap-anywhere" title={pac(t.pacienteId)?.nome}>{nomeCurto(t.pacienteId)}</TableCell>
+                          <TableCell className="w-[25%] max-w-0 text-sm">
+                            <span className="block truncate">{nomeConvenio(db, t.convenioId)}</span>
+                            {(t.guia || unidade(t.unidadeId)) && (
+                              <span className="block truncate text-xs text-muted-foreground">
+                                {[t.guia && `Guia ${t.guia}`, unidade(t.unidadeId)].filter(Boolean).join(" · ")}
+                              </span>
+                            )}
+                          </TableCell>
+                          <TableCell className="text-sm whitespace-nowrap">
+                            {pr ? (
+                              <span className="flex items-center gap-1.5">
+                                <span className="size-2.5 rounded-full" style={{ background: pr.cor }} />
+                                {pr.apelido || pr.nome}
+                              </span>
+                            ) : (
+                              <span className="text-muted-foreground">—</span>
+                            )}
+                          </TableCell>
+                          <TableCell>
+                            <StatusPill tone={st.tone}>{st.label}</StatusPill>
+                          </TableCell>
+                          <TableCell className="text-right font-semibold whitespace-nowrap">{money(totais(db, t).total)}</TableCell>
+                          <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
+                            {acoes(t)}
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })}
+                  </TableBody>
+                  <TableFooter>
+                    <TableRow className="text-sm">
+                      <TableCell colSpan={5}>{lista.length} tratamento(s)</TableCell>
+                      <TableCell className="text-right font-semibold whitespace-nowrap">{money(totalLista)}</TableCell>
+                      <TableCell />
+                    </TableRow>
+                  </TableFooter>
+                </Table>
+              </div>
+              <ListaMovel
+                rodape={
+                  <span className="flex justify-between font-semibold">
+                    {lista.length} tratamento(s) <span>{money(totalLista)}</span>
+                  </span>
+                }
+              >
                 {lista.map((t) => {
                   const st = SITUACOES[t.situacao]
-                  const n = itensDe(db, t).length
-                  const pr = db.prestadores.find((p) => p.id === t.prestadorId)
+                  const resp = nomePrestador(db, t.prestadorId)
                   return (
-                    <TableRow key={t.id} className="cursor-pointer" onClick={() => setEdit({ ...t })}>
-                      <TableCell className="whitespace-nowrap">{dateBR(t.abertura)}</TableCell>
-                      <TableCell className="max-w-[220px]">
-                        <span className="block truncate font-bold" title={t.titulo}>{t.titulo}</span>
-                        <span className="block text-[11px] text-muted-foreground">{n} procedimento(s)</span>
-                      </TableCell>
-                      <TableCell className="text-[12px]">{nomeConvenio(db, t.convenioId)}</TableCell>
-                      <TableCell className="text-[12px]">{t.guia || <span className="text-muted-foreground">—</span>}</TableCell>
-                      <TableCell className="text-[12px]">{unidade(t.unidadeId) || <span className="text-muted-foreground">—</span>}</TableCell>
-                      <TableCell className="text-[12px] whitespace-nowrap">
-                        {pr ? (
-                          <span className="flex items-center gap-1.5">
-                            <span className="size-2.5 rounded-full" style={{ background: pr.cor }} />
-                            {pr.apelido || pr.nome}
-                          </span>
-                        ) : (
-                          <span className="text-muted-foreground">—</span>
-                        )}
-                      </TableCell>
-                      <TableCell className="max-w-[200px] truncate">{pac(t.pacienteId)?.nome ?? "Paciente removido"}</TableCell>
-                      <TableCell>
-                        <StatusPill tone={st.tone}>{st.label}</StatusPill>
-                      </TableCell>
-                      <TableCell className="text-right font-bold whitespace-nowrap">{money(totais(db, t).total)}</TableCell>
-                      <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
-                        <div className="flex justify-end gap-1">
-                          {t.situacao === "pendente" && (
-                            <Button variant="outline" size="sm" onClick={() => setAprovar(t)}>
-                              <ThumbsUp /> Aprovar
-                            </Button>
-                          )}
-                          <DropdownMenu>
-                            <DropdownMenuTrigger
-                              render={
-                                <Button variant="ghost" size="icon-sm" aria-label={`Ações para ${t.titulo}`} title="Mais ações">
-                                  <MoreVertical />
-                                </Button>
-                              }
-                            />
-                            <DropdownMenuContent align="end" className="w-52">
-                              <DropdownMenuItem onClick={() => setEdit({ ...t })}>
-                                <Pencil /> Editar
-                              </DropdownMenuItem>
-                              {t.situacao === "pendente" && (
-                                <DropdownMenuItem onClick={() => setAprovar(t)}>
-                                  <ThumbsUp /> Aprovar
-                                </DropdownMenuItem>
-                              )}
-                              {(t.situacao === "pendente" || t.situacao === "aprovado") && (
-                                <>
-                                  <DropdownMenuItem onClick={() => setFinalizar(t)}>
-                                    <CircleCheck /> Finalizar
-                                  </DropdownMenuItem>
-                                  <DropdownMenuItem onClick={() => setSituacaoT(t, "interrompido", "Tratamento interrompido.")}>
-                                    <Ban /> Interromper
-                                  </DropdownMenuItem>
-                                </>
-                              )}
-                              {(t.situacao === "finalizado" || t.situacao === "interrompido") && (
-                                <DropdownMenuItem
-                                  onClick={() => setSituacaoT(t, t.aprovadoEm ? "aprovado" : "pendente", "Tratamento reaberto.")}
-                                >
-                                  <RotateCcw /> Reabrir
-                                </DropdownMenuItem>
-                              )}
-                              <DropdownMenuSeparator />
-                              <DropdownMenuItem onClick={() => imprimirOrcamento(db, t)}>
-                                <Printer /> Imprimir orçamento
-                              </DropdownMenuItem>
-                              <DropdownMenuItem onClick={() => navigate("/app/ficha?paciente=" + encodeURIComponent(t.pacienteId))}>
-                                <Stethoscope /> Ficha clínica
-                              </DropdownMenuItem>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                          <ConfirmDelete
-                            what={`o tratamento "${t.titulo}" (os procedimentos ainda não faturados também serão excluídos)`}
-                            onConfirm={() => excluir(t)}
-                          />
-                        </div>
-                      </TableCell>
-                    </TableRow>
+                    <ItemMovel
+                      key={t.id}
+                      titulo={nomeCurto(t.pacienteId)}
+                      detalhe={
+                        <>
+                          <span className="block">{t.titulo}</span>
+                          {dateBR(t.abertura)} · {itensDe(db, t).length} procedimento(s){resp && ` · ${resp}`}
+                        </>
+                      }
+                      valor={money(totais(db, t).total)}
+                      status={<StatusPill tone={st.tone}>{st.label}</StatusPill>}
+                      acoes={acoes(t)}
+                      onAbrir={() => setEdit({ ...t })}
+                    />
                   )
                 })}
-              </TableBody>
-              <TableFooter>
-                <TableRow className="text-[12px]">
-                  <TableCell colSpan={8}>{lista.length} tratamento(s)</TableCell>
-                  <TableCell className="text-right font-bold whitespace-nowrap">{money(totalLista)}</TableCell>
-                  <TableCell />
-                </TableRow>
-              </TableFooter>
-            </Table>
+              </ListaMovel>
+            </>
           )}
         </div>
       </div>
 
+      <ConfirmDeleteDialog
+        open={!!excluindo}
+        onOpenChange={(o) => !o && setExcluindo(null)}
+        what={`o tratamento "${excluindo?.titulo ?? ""}" (os procedimentos ainda não faturados também serão excluídos)`}
+        onConfirm={() => excluindo && excluir(excluindo)}
+      />
       <TratamentoDialog item={edit} onClose={() => setEdit(null)} />
       <AprovarDialog item={aprovar} onClose={() => setAprovar(null)} />
       <FinalizarDialog item={finalizar} onClose={() => setFinalizar(null)} />
@@ -538,7 +586,7 @@ function TratamentoDialog({ item, onClose }: { item: Tratamento | null; onClose:
 
   return (
     <Dialog open={!!item} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-3xl">
+      <DialogContent className="sm:max-w-3xl">
         {f && (
           <form onSubmit={salvar} className="grid min-w-0 gap-4">
             <DialogHeader>
@@ -560,16 +608,16 @@ function TratamentoDialog({ item, onClose }: { item: Tratamento | null; onClose:
                 <PrestadorSelect id="trd-prest" value={f.prestadorId ?? ""} onChange={(v) => set("prestadorId", v || undefined)} />
               </Field>
               <Field label="Título *" htmlFor="trd-tit" className="sm:col-span-4">
-                <Input id="trd-tit" value={f.titulo} onChange={(e) => set("titulo", e.target.value)} className="h-8 text-[13px]" />
+                <Input id="trd-tit" value={f.titulo} onChange={(e) => set("titulo", e.target.value)} />
               </Field>
               <Field label="Abertura *" htmlFor="trd-ab" className="sm:col-span-2">
-                <Input id="trd-ab" type="date" value={f.abertura} onChange={(e) => set("abertura", e.target.value)} className="h-8 text-[13px]" />
+                <Input id="trd-ab" type="date" value={f.abertura} onChange={(e) => set("abertura", e.target.value)} />
               </Field>
               <Field label="Convênio" htmlFor="trd-conv" className="sm:col-span-2">
                 <SimpleSelect id="trd-conv" value={f.convenioId ?? PARTICULAR} onChange={(v) => set("convenioId", v || PARTICULAR)} options={convOptions} />
               </Field>
               <Field label="Nº da guia" htmlFor="trd-guia" className="sm:col-span-2">
-                <Input id="trd-guia" value={f.guia ?? ""} onChange={(e) => set("guia", e.target.value)} className="h-8 text-[13px]" />
+                <Input id="trd-guia" value={f.guia ?? ""} onChange={(e) => set("guia", e.target.value)} />
               </Field>
               <Field label="Unidade" htmlFor="trd-unid" className="sm:col-span-2">
                 <SimpleSelect
@@ -583,16 +631,16 @@ function TratamentoDialog({ item, onClose }: { item: Tratamento | null; onClose:
               </Field>
             </div>
 
-            <div className="flex min-w-0 flex-col gap-2 rounded-[3px] border bg-muted/30 p-3">
+            <div className="flex min-w-0 flex-col gap-2 rounded-lg border bg-muted/30 p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[12px] font-bold text-label">Procedimentos ({itens.length})</span>
+                <span className="text-sm font-semibold text-label">Procedimentos ({itens.length})</span>
                 <Button type="button" size="sm" variant="outline" onClick={addItem}>
                   <Plus /> Adicionar procedimento
                 </Button>
               </div>
-              {itens.length === 0 && <p className="text-[12px] text-muted-foreground">Nenhum procedimento no plano. Clique em "Adicionar procedimento".</p>}
+              {itens.length === 0 && <p className="text-sm text-muted-foreground">Nenhum procedimento no plano. Clique em "Adicionar procedimento".</p>}
               {itens.map((i, idx) => (
-                <div key={i.id} className="grid min-w-0 gap-2 rounded-[3px] border bg-background p-2 sm:grid-cols-12">
+                <div key={i.id} className="grid min-w-0 gap-2 overflow-hidden rounded-xl border bg-card p-2 sm:grid-cols-12">
                   <Field label={`Procedimento ${idx + 1}`} htmlFor={`trd-proc-${i.id}`} className="sm:col-span-5">
                     <SimpleSelect
                       id={`trd-proc-${i.id}`}
@@ -611,7 +659,7 @@ function TratamentoDialog({ item, onClose }: { item: Tratamento | null; onClose:
                       id={`trd-desc-${i.id}`}
                       value={i.descricao}
                       onChange={(e) => setItem(i.id, { descricao: e.target.value })}
-                      className="h-8 text-[13px]"
+                     
                     />
                   </Field>
                   <Field label="Dente" htmlFor={`trd-dente-${i.id}`} className="sm:col-span-2">
@@ -621,7 +669,7 @@ function TratamentoDialog({ item, onClose }: { item: Tratamento | null; onClose:
                       inputMode="numeric"
                       maxLength={3}
                       onChange={(e) => setItem(i.id, { dente: e.target.value.replace(/\D/g, "") })}
-                      className="h-8 text-[13px]"
+                     
                     />
                   </Field>
                   <Field label="Faces" htmlFor={`trd-faces-${i.id}`} className="sm:col-span-2">
@@ -631,7 +679,7 @@ function TratamentoDialog({ item, onClose }: { item: Tratamento | null; onClose:
                       maxLength={6}
                       placeholder="MOD"
                       onChange={(e) => setItem(i.id, { faces: e.target.value.toUpperCase() })}
-                      className="h-8 text-[13px]"
+                     
                     />
                   </Field>
                   <Field label="Valor (R$)" htmlFor={`trd-valor-${i.id}`} className="sm:col-span-2">
@@ -642,7 +690,7 @@ function TratamentoDialog({ item, onClose }: { item: Tratamento | null; onClose:
                       disabled={i.travado}
                       placeholder="0,00"
                       onChange={(e) => setItem(i.id, { valor: e.target.value })}
-                      className="h-8 text-[13px]"
+                     
                     />
                   </Field>
                   <Field label="Profissional" htmlFor={`trd-iprest-${i.id}`} className="sm:col-span-5">
@@ -671,7 +719,7 @@ function TratamentoDialog({ item, onClose }: { item: Tratamento | null; onClose:
 
             <div className="grid gap-3 sm:grid-cols-6">
               <Field label="Desconto (R$)" htmlFor="trd-desc" className="sm:col-span-2">
-                <Input id="trd-desc" inputMode="decimal" value={desconto} placeholder="0,00" onChange={(e) => setDesconto(e.target.value)} className="h-8 text-[13px]" />
+                <Input id="trd-desc" inputMode="decimal" value={desconto} placeholder="0,00" onChange={(e) => setDesconto(e.target.value)} />
               </Field>
               <Field label="Parcelas" htmlFor="trd-parc" className="sm:col-span-2">
                 <Input
@@ -681,22 +729,22 @@ function TratamentoDialog({ item, onClose }: { item: Tratamento | null; onClose:
                   max={60}
                   value={f.parcelas ?? 1}
                   onChange={(e) => set("parcelas", Number(e.target.value) || 1)}
-                  className="h-8 text-[13px]"
+                 
                 />
               </Field>
-              <div className="flex flex-col justify-end text-[12px] sm:col-span-2">
+              <div className="flex flex-col justify-end text-sm sm:col-span-2">
                 <span className="text-muted-foreground">
                   Subtotal {money(bruto)}
                   {desc > 0 && ` · desconto ${money(desc)}`}
                 </span>
-                <span className="text-[15px] font-bold text-primary">Total {money(total)}</span>
+                <span className="text-base font-semibold text-primary">Total {money(total)}</span>
                 {nParc > 1 && <span className="text-muted-foreground">{nParc}x de {money(splitValor(total, nParc)[0])}</span>}
               </div>
               <Field label="Observações" htmlFor="trd-obs" className="sm:col-span-6">
-                <Textarea id="trd-obs" value={f.obs ?? ""} onChange={(e) => set("obs", e.target.value)} rows={2} className="text-[13px]" />
+                <Textarea id="trd-obs" value={f.obs ?? ""} onChange={(e) => set("obs", e.target.value)} rows={2} className="text-sm" />
               </Field>
             </div>
-            {erro && <p className="text-[12px] text-destructive">{erro}</p>}
+            {erro && <p className="text-sm text-destructive">{erro}</p>}
             <DialogFooter>
               <DialogClose render={<Button type="button" variant="outline">Cancelar</Button>} />
               <Button type="submit">Salvar</Button>
@@ -775,12 +823,12 @@ function AprovarDialog({ item, onClose }: { item: Tratamento | null; onClose: ()
           </DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-3">
-          <label className="flex items-center gap-2 text-[13px]">
+          <label className="flex items-center gap-2 text-sm">
             <Checkbox checked={gerar && podeGerar} disabled={!podeGerar} onCheckedChange={(c) => setGerar(!!c)} />
             Gerar contas a receber
           </label>
           {!podeGerar && (
-            <p className="text-[12px] text-muted-foreground">
+            <p className="text-sm text-muted-foreground">
               {pendentes.length === 0 ? "Não há procedimentos a faturar neste tratamento." : "O valor a faturar é zero."}
             </p>
           )}
@@ -788,13 +836,13 @@ function AprovarDialog({ item, onClose }: { item: Tratamento | null; onClose: ()
             <>
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field label="Parcelas" htmlFor="apr-parc">
-                  <Input id="apr-parc" type="number" min={1} max={60} value={parcelas} onChange={(e) => setParcelas(e.target.value)} className="h-8 text-[13px]" />
+                  <Input id="apr-parc" type="number" min={1} max={60} value={parcelas} onChange={(e) => setParcelas(e.target.value)} />
                 </Field>
                 <Field label="1º vencimento" htmlFor="apr-venc">
-                  <Input id="apr-venc" type="date" value={vencimento} onChange={(e) => setVencimento(e.target.value)} className="h-8 text-[13px]" />
+                  <Input id="apr-venc" type="date" value={vencimento} onChange={(e) => setVencimento(e.target.value)} />
                 </Field>
               </div>
-              <div className="rounded-[3px] border bg-muted/40 p-2 text-[12px]">
+              <div className="rounded-lg border bg-muted/40 p-2 text-sm">
                 <div>
                   A faturar: {money(brutoPend)}
                   {desconto > 0 && <> − desconto {money(desconto)}</>} = <b>{money(total)}</b>
@@ -882,18 +930,18 @@ function FinalizarDialog({ item, onClose }: { item: Tratamento | null; onClose: 
               />
             ) : (
               <>
-                <Input id="fin-mot" value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Ex.: Tratamento concluído" className="h-8 text-[13px]" />
-                <span className="text-[11px] text-muted-foreground">Dica: cadastre motivos em Tabelas auxiliares → Motivos de finalização.</span>
+                <Input id="fin-mot" value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Ex.: Tratamento concluído" />
+                <span className="text-xs text-muted-foreground">Dica: cadastre motivos em Tabelas auxiliares → Motivos de finalização.</span>
               </>
             )}
           </Field>
-          <label className="flex items-center gap-2 text-[13px]">
+          <label className="flex items-center gap-2 text-sm">
             <Checkbox checked={criarRetorno} onCheckedChange={(c) => setCriarRetorno(!!c)} />
             Programar retorno{prazo > 0 ? ` (prazo padrão: ${prazo} dias)` : ""}
           </label>
           {criarRetorno && (
             <Field label="Previsão do retorno" htmlFor="fin-prev" className="sm:w-48">
-              <Input id="fin-prev" type="date" value={previsao} onChange={(e) => setPrevisao(e.target.value)} className="h-8 text-[13px]" />
+              <Input id="fin-prev" type="date" value={previsao} onChange={(e) => setPrevisao(e.target.value)} />
             </Field>
           )}
         </div>

@@ -143,18 +143,18 @@ export default function TabelasAuxiliares() {
   return (
     <div>
       <PageHeader title="Tabelas auxiliares" subtitle="Listas de apoio usadas nos cadastros" icon={<ListTree />} />
-      <div className="grid gap-3 p-4 md:grid-cols-[220px_minmax(0,1fr)]">
+      <div className="grid gap-4 page-body pb-4! md:grid-cols-[220px_minmax(0,1fr)]">
         {/* Phones: select */}
         <div className="md:hidden">
           <SimpleSelect
             value={def.id}
             onChange={(v) => v && abrir(v)}
             options={TABELAS.map((x) => ({ value: x.id, label: `${x.nome} (${contagem.get(x.id) ?? 0})` }))}
-            className="h-9 text-[13px]"
+            className="h-9 text-sm"
           />
         </div>
         {/* Larger screens: list */}
-        <nav aria-label="Tabelas" className="hidden h-fit rounded-[3px] border bg-background py-1 md:block">
+        <nav aria-label="Tabelas" className="hidden h-fit overflow-hidden rounded-xl border bg-card py-1 md:block">
           {TABELAS.map((x) => (
             <button
               key={x.id}
@@ -162,19 +162,19 @@ export default function TabelasAuxiliares() {
               onClick={() => abrir(x.id)}
               aria-current={x.id === def.id ? "page" : undefined}
               className={cn(
-                "flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left text-[13px] hover:bg-muted",
-                x.id === def.id && "bg-primary/10 font-bold text-primary",
+                "flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left text-sm hover:bg-muted",
+                x.id === def.id && "bg-accent font-semibold text-accent-foreground",
               )}
             >
               <span className="min-w-0 truncate">{x.nome}</span>
-              <span className="text-[11px] text-muted-foreground">{contagem.get(x.id) ?? 0}</span>
+              <span className="text-xs text-muted-foreground">{contagem.get(x.id) ?? 0}</span>
             </button>
           ))}
         </nav>
         <section className="flex min-w-0 flex-col gap-2">
           <div>
-            <h2 className="text-[14px] font-bold">{def.nome}</h2>
-            <p className="text-[12px] text-muted-foreground">{def.descricao}</p>
+            <h2 className="text-sm font-semibold">{def.nome}</h2>
+            <p className="text-sm text-muted-foreground">{def.descricao}</p>
           </div>
           <Tabela key={def.id} def={def} itens={db.auxiliares.filter((a) => a.tabela === def.id)} especialidades={db.auxiliares.filter((a) => a.tabela === "especialidades").map((a) => a.nome)} />
         </section>
@@ -199,7 +199,7 @@ function Tabela({ def, itens, especialidades }: { def: DefTabela; itens: ItemAux
         return { ...base, type: "select", optional: true, options: especialidades.map((e) => ({ value: e, label: e })), hideOnMobile: true }
       return { ...base, type: "textarea", hideOnMobile: true, className: "max-w-[360px] text-muted-foreground" }
     }
-    return { ...base, className: "font-bold" }
+    return { ...base, className: "font-semibold" }
   })
 
   const novo = (): ItemAuxiliar => {

@@ -5,11 +5,11 @@ import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { EmptyState, PageHeader, StatusPill } from "@/components/common"
 import { useDB } from "@/lib/db"
-import { age, dateBR, matches } from "@/lib/format"
+import { age, dateBR } from "@/lib/format"
 import { navigate, useQuery } from "@/lib/router"
 import { cn } from "@/lib/utils"
 import { PacienteFormDialog } from "@/pages/PacienteForm"
-import { digits, ultimoProximo } from "@/pages/paciente/util"
+import { iniciais, pacienteCombina, ultimoProximo } from "@/pages/paciente/util"
 
 type Filtro = "ativos" | "inativos" | "todos"
 
@@ -33,18 +33,9 @@ export default function Pacientes() {
   const [novoOpen, setNovoOpen] = React.useState(false)
 
   const lista = React.useMemo(() => {
-    const termo = busca.trim()
-    const termoDig = digits(termo)
     return db.pacientes
       .filter((p) => (filtro === "todos" ? true : filtro === "ativos" ? p.ativo : !p.ativo))
-      .filter((p) => {
-        if (!termo) return true
-        if (matches(p.nome, termo) || matches(p.email, termo) || matches(p.cpf, termo)) return true
-        if (matches(p.celular, termo) || matches(p.telefone, termo)) return true
-        // Allow searching CPF / phones by digits only ("123456" finds "123.456...").
-        if (termoDig.length >= 3 && [p.cpf, p.celular, p.telefone].some((v) => digits(v).includes(termoDig))) return true
-        return false
-      })
+      .filter((p) => pacienteCombina(p, busca))
       .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"))
       .map((p) => ({ p, ...ultimoProximo(p.id, db.agendamentos) }))
   }, [db.pacientes, db.agendamentos, busca, filtro])
@@ -63,7 +54,7 @@ export default function Pacientes() {
         </Button>
       </PageHeader>
 
-      <div className="flex flex-col gap-3 p-4">
+      <div className="flex flex-col gap-4 page-body">
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative min-w-0 flex-1 basis-60">
             <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -72,7 +63,7 @@ export default function Pacientes() {
               onChange={(e) => setBusca(e.target.value)}
               placeholder="Buscar por nome, CPF, telefone ou e-mail"
               aria-label="Buscar pacientes"
-              className="bg-background pr-8 pl-8 text-[13px]"
+              className="bg-background pr-8 pl-8 text-sm"
             />
             {busca && (
               <Button
@@ -86,12 +77,13 @@ export default function Pacientes() {
               </Button>
             )}
           </div>
-          <div className="flex rounded-lg border bg-background p-0.5" role="group" aria-label="Filtrar por situação">
+          <div className="flex rounded-lg bg-track p-[3px]" role="group" aria-label="Filtrar por situação">
             {FILTROS.map((f) => (
               <Button
                 key={f.value}
                 size="sm"
-                variant={filtro === f.value ? "default" : "ghost"}
+                variant="ghost"
+                className={cn("h-[30px]", filtro === f.value ? "bg-background shadow-sm hover:bg-background" : "text-muted-foreground hover:bg-transparent")}
                 aria-pressed={filtro === f.value}
                 onClick={() => setFiltro(f.value)}
               >
@@ -101,7 +93,7 @@ export default function Pacientes() {
           </div>
         </div>
 
-        <div className="rounded-[3px] border bg-background">
+        <div className="overflow-hidden rounded-xl border bg-card">
           {lista.length === 0 ? (
             <EmptyState text={busca ? "Nenhum paciente encontrado para esta busca." : "Nenhum paciente cadastrado."}>
               <Button variant="outline" size="sm" onClick={() => setNovoOpen(true)}>
@@ -110,17 +102,16 @@ export default function Pacientes() {
             </EmptyState>
           ) : (
             <>
-              {/* Desktop / tablet: table */}
-              <div className="hidden md:block">
-                <Table className="text-[13px]">
+              {/* Desktop: table */}
+              <div className="hidden lg:block">
+                <Table>
                   <TableHeader>
                     <TableRow className="hover:bg-transparent">
-                      <TableHead className="text-[12px] font-bold text-label">Nome</TableHead>
-                      <TableHead className="text-[12px] font-bold text-label">Idade</TableHead>
-                      <TableHead className="text-[12px] font-bold text-label">Celular</TableHead>
-                      <TableHead className="text-[12px] font-bold text-label">E-mail</TableHead>
-                      <TableHead className="text-[12px] font-bold text-label">Último agendamento</TableHead>
-                      <TableHead className="text-[12px] font-bold text-label">Próximo agendamento</TableHead>
+                      <TableHead>Nome</TableHead>
+                      <TableHead>Idade</TableHead>
+                      <TableHead>Celular</TableHead>
+                      <TableHead>Último agendamento</TableHead>
+                      <TableHead>Próximo agendamento</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -136,21 +127,25 @@ export default function Pacientes() {
                             if (e.key === "Enter") abrir(p.id)
                           }}
                         >
-                          <TableCell className="max-w-[280px]">
-                            <span className="flex items-center gap-2">
-                              <span className="truncate font-bold text-foreground">{p.nome}</span>
+                          <TableCell className="w-full max-w-0">
+                            <span className="flex items-center gap-3">
+                              <Avatar nome={p.nome} />
+                              <span className="min-w-0">
+                                <span className="block font-medium whitespace-normal wrap-anywhere text-foreground">{p.nome}</span>
+                                {p.nomePreferido && <span className="block text-xs text-muted-foreground">Prefere {p.nomePreferido}</span>}
+                                {p.email && <span className="block truncate text-xs text-muted-foreground">{p.email}</span>}
+                              </span>
                               {!p.ativo && <StatusPill tone="muted">Inativo</StatusPill>}
                             </span>
                           </TableCell>
                           <TableCell>{idade != null ? `${idade} anos` : "—"}</TableCell>
                           <TableCell>{p.celular || p.telefone || "—"}</TableCell>
-                          <TableCell className="max-w-[220px] truncate">{p.email || "—"}</TableCell>
                           <TableCell className="text-muted-foreground">
                             {ultimo ? `${dateBR(ultimo.data)} ${ultimo.hora}` : "—"}
                           </TableCell>
                           <TableCell>
                             {proximo ? (
-                              <span className="font-bold text-primary">
+                              <span className="font-medium text-primary">
                                 {dateBR(proximo.data)} {proximo.hora}
                               </span>
                             ) : (
@@ -164,8 +159,8 @@ export default function Pacientes() {
                 </Table>
               </div>
 
-              {/* Phones: card list */}
-              <ul className="divide-y md:hidden">
+              {/* Phones and tablets: card list */}
+              <ul className="divide-y lg:hidden">
                 {lista.map(({ p, proximo }) => {
                   const idade = age(p.nascimento)
                   return (
@@ -175,17 +170,16 @@ export default function Pacientes() {
                         onClick={() => abrir(p.id)}
                         className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-muted"
                       >
-                        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/15 text-[13px] font-bold text-[#0d6e70]">
-                          {iniciais(p.nome)}
-                        </span>
+                        <Avatar nome={p.nome} />
                         <span className="min-w-0 flex-1">
                           <span className="flex items-center gap-2">
-                            <span className={cn("truncate text-[13px] font-bold", !p.ativo && "text-muted-foreground")}>
+                            <span className={cn("min-w-0 text-sm font-semibold wrap-anywhere", !p.ativo && "text-muted-foreground")}>
                               {p.nome}
                             </span>
                             {!p.ativo && <StatusPill tone="muted">Inativo</StatusPill>}
                           </span>
-                          <span className="flex flex-wrap gap-x-3 text-[12px] text-muted-foreground">
+                          {p.nomePreferido && <span className="block text-sm text-muted-foreground">Prefere {p.nomePreferido}</span>}
+                          <span className="flex flex-wrap gap-x-3 text-sm text-muted-foreground">
                             {idade != null && <span>{idade} anos</span>}
                             {(p.celular || p.telefone) && (
                               <span className="flex items-center gap-1">
@@ -195,7 +189,7 @@ export default function Pacientes() {
                             )}
                           </span>
                           {proximo && (
-                            <span className="block text-[12px] text-primary">
+                            <span className="block text-sm text-primary">
                               Próximo: {dateBR(proximo.data)} às {proximo.hora}
                             </span>
                           )}
@@ -216,7 +210,10 @@ export default function Pacientes() {
   )
 }
 
-function iniciais(nome: string) {
-  const partes = nome.trim().split(/\s+/)
-  return ((partes[0]?.[0] ?? "") + (partes.length > 1 ? partes[partes.length - 1][0] : "")).toUpperCase()
+function Avatar({ nome }: { nome: string }) {
+  return (
+    <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-semibold text-accent-foreground">
+      {iniciais(nome)}
+    </span>
+  )
 }

@@ -51,7 +51,7 @@ export function PacienteFormDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-2xl">
+      <DialogContent className="sm:max-w-2xl">
         {/* The popup unmounts when closed, so the form state resets on every open. */}
         <PacienteFormBody
           key={pacienteId ?? "novo"}
@@ -110,6 +110,7 @@ function PacienteFormBody({ pacienteId, onDone }: { pacienteId?: string; onDone:
       id,
       criadoEm: existente?.criadoEm ?? todayISO(),
       nome: f.nome.trim(),
+      nomePreferido: clean(f.nomePreferido),
       nascimento: clean(f.nascimento),
       sexo: (f.sexo || "") as Sexo,
       cpf: clean(f.cpf),
@@ -134,8 +135,8 @@ function PacienteFormBody({ pacienteId, onDone }: { pacienteId?: string; onDone:
   return (
     <form onSubmit={salvar} className="grid gap-4" noValidate>
       <DialogHeader>
-        <DialogTitle className="text-[15px] font-bold">{existente ? "Editar paciente" : "Novo paciente"}</DialogTitle>
-        <DialogDescription className="text-[12px]">Campos marcados com * são obrigatórios.</DialogDescription>
+        <DialogTitle className="text-base font-semibold">{existente ? "Editar paciente" : "Novo paciente"}</DialogTitle>
+        <DialogDescription className="text-sm">Campos marcados com * são obrigatórios.</DialogDescription>
       </DialogHeader>
 
       <div className="grid gap-3 sm:grid-cols-6">
@@ -146,9 +147,23 @@ function PacienteFormBody({ pacienteId, onDone }: { pacienteId?: string; onDone:
             value={f.nome}
             onChange={(e) => set("nome", e.target.value)}
             aria-invalid={tentou && nomeVazio}
-            className="text-[13px]"
+            className="text-sm"
           />
-          {tentou && nomeVazio && <span className="text-[11px] text-destructive">O nome é obrigatório.</span>}
+          {tentou && nomeVazio && <span className="text-xs text-destructive">O nome é obrigatório.</span>}
+        </Field>
+        <Field label="Como prefere ser chamado" htmlFor="pf-pref" className="sm:col-span-6">
+          <Input
+            id="pf-pref"
+            value={f.nomePreferido ?? ""}
+            onChange={(e) => set("nomePreferido", e.target.value)}
+            maxLength={40}
+            placeholder="Ex.: Cida Neto"
+            aria-describedby="pf-pref-ajuda"
+            className="text-sm"
+          />
+          <span id="pf-pref-ajuda" className="text-xs text-muted-foreground">
+            Opcional. Aparece na agenda, nas listas e nas mensagens. Documentos usam o nome completo.
+          </span>
         </Field>
 
         <Field label="Nascimento" htmlFor="pf-nasc" className="sm:col-span-2">
@@ -158,7 +173,7 @@ function PacienteFormBody({ pacienteId, onDone }: { pacienteId?: string; onDone:
             max={todayISO()}
             value={f.nascimento ?? ""}
             onChange={(e) => set("nascimento", e.target.value)}
-            className="text-[13px]"
+            className="text-sm"
           />
         </Field>
         <Field label="Sexo" htmlFor="pf-sexo" className="sm:col-span-2">
@@ -180,16 +195,16 @@ function PacienteFormBody({ pacienteId, onDone }: { pacienteId?: string; onDone:
             value={f.cpf ?? ""}
             onChange={(e) => set("cpf", formatCPF(e.target.value))}
             aria-invalid={cpfInvalido && cpfDigits.length === 11}
-            className="text-[13px]"
+            className="text-sm"
           />
           {cpfInvalido && cpfDigits.length === 11 && (
-            <span className="flex items-center gap-1 text-[11px] text-destructive">
+            <span className="flex items-center gap-1 text-xs text-destructive">
               <AlertTriangle className="size-3" /> CPF inválido (dígitos verificadores).
             </span>
           )}
-          {cpfInvalido && cpfDigits.length < 11 && <span className="text-[11px] text-muted-foreground">CPF incompleto.</span>}
+          {cpfInvalido && cpfDigits.length < 11 && <span className="text-xs text-muted-foreground">CPF incompleto.</span>}
           {cpfDuplicado && (
-            <span className="flex items-center gap-1 text-[11px] text-[#9a6b00]">
+            <span className="flex items-center gap-1 text-xs text-warning">
               <AlertTriangle className="size-3" /> Já existe paciente com este CPF.
             </span>
           )}
@@ -202,7 +217,7 @@ function PacienteFormBody({ pacienteId, onDone }: { pacienteId?: string; onDone:
             placeholder="(00) 00000-0000"
             value={f.celular ?? ""}
             onChange={(e) => set("celular", formatFone(e.target.value))}
-            className="text-[13px]"
+            className="text-sm"
           />
         </Field>
         <Field label="Telefone" htmlFor="pf-tel" className="sm:col-span-2">
@@ -212,7 +227,7 @@ function PacienteFormBody({ pacienteId, onDone }: { pacienteId?: string; onDone:
             placeholder="(00) 0000-0000"
             value={f.telefone ?? ""}
             onChange={(e) => set("telefone", formatFone(e.target.value))}
-            className="text-[13px]"
+            className="text-sm"
           />
         </Field>
         <Field label="E-mail" htmlFor="pf-email" className="sm:col-span-2">
@@ -222,9 +237,9 @@ function PacienteFormBody({ pacienteId, onDone }: { pacienteId?: string; onDone:
             value={f.email ?? ""}
             onChange={(e) => set("email", e.target.value)}
             aria-invalid={emailInvalido}
-            className="text-[13px]"
+            className="text-sm"
           />
-          {emailInvalido && <span className="text-[11px] text-destructive">E-mail inválido.</span>}
+          {emailInvalido && <span className="text-xs text-destructive">E-mail inválido.</span>}
         </Field>
 
         <Field label="Endereço" htmlFor="pf-end" className="sm:col-span-4">
@@ -232,11 +247,11 @@ function PacienteFormBody({ pacienteId, onDone }: { pacienteId?: string; onDone:
             id="pf-end"
             value={f.endereco ?? ""}
             onChange={(e) => set("endereco", e.target.value)}
-            className="text-[13px]"
+            className="text-sm"
           />
         </Field>
         <Field label="Cidade" htmlFor="pf-cid" className="sm:col-span-2">
-          <Input id="pf-cid" value={f.cidade ?? ""} onChange={(e) => set("cidade", e.target.value)} className="text-[13px]" />
+          <Input id="pf-cid" value={f.cidade ?? ""} onChange={(e) => set("cidade", e.target.value)} className="text-sm" />
         </Field>
 
         <Field label="Convênio" htmlFor="pf-conv" className="sm:col-span-3">
@@ -246,7 +261,7 @@ function PacienteFormBody({ pacienteId, onDone }: { pacienteId?: string; onDone:
             placeholder="Particular"
             value={f.convenio ?? ""}
             onChange={(e) => set("convenio", e.target.value)}
-            className="text-[13px]"
+            className="text-sm"
           />
           <datalist id="pf-conv-list">
             {convenios.map((c) => (
@@ -255,7 +270,7 @@ function PacienteFormBody({ pacienteId, onDone }: { pacienteId?: string; onDone:
           </datalist>
         </Field>
         <div className="flex items-end pb-1.5 sm:col-span-3">
-          <Label htmlFor="pf-ativo" className="flex cursor-pointer items-center gap-2 text-[13px] font-normal">
+          <Label htmlFor="pf-ativo" className="flex cursor-pointer items-center gap-2 text-sm font-normal">
             <Checkbox id="pf-ativo" checked={f.ativo} onCheckedChange={(c) => set("ativo", !!c)} />
             Paciente ativo
           </Label>
@@ -263,7 +278,7 @@ function PacienteFormBody({ pacienteId, onDone }: { pacienteId?: string; onDone:
 
         {camposLivres.length > 0 && (
           <fieldset className="grid min-w-0 gap-3 sm:col-span-6 sm:grid-cols-2">
-            <legend className="mb-2 text-[12px] font-bold text-muted-foreground uppercase">Informações adicionais</legend>
+            <legend className="mb-2 text-sm font-semibold text-foreground">Informações adicionais</legend>
             {camposLivres.map((c) => (
               <Field key={c.id} label={c.nome} htmlFor={`pf-cl-${c.id}`}>
                 <Input
@@ -271,7 +286,7 @@ function PacienteFormBody({ pacienteId, onDone }: { pacienteId?: string; onDone:
                   value={f.camposLivres?.[c.id] ?? ""}
                   placeholder={c.dica}
                   onChange={(e) => set("camposLivres", { ...(f.camposLivres ?? {}), [c.id]: e.target.value })}
-                  className="text-[13px]"
+                  className="text-sm"
                 />
               </Field>
             ))}
@@ -284,7 +299,7 @@ function PacienteFormBody({ pacienteId, onDone }: { pacienteId?: string; onDone:
             rows={3}
             value={f.observacoes ?? ""}
             onChange={(e) => set("observacoes", e.target.value)}
-            className="text-[13px]"
+            className="text-sm"
           />
         </Field>
       </div>

@@ -56,7 +56,7 @@ function niceScale(max: number, ticks = 4): { max: number; step: number } {
 
 export function Legend({ items, className }: { items: { name: string; color: string }[]; className?: string }) {
   return (
-    <div className={cn("mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground", className)}>
+    <div className={cn("mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground", className)}>
       {items.map((it) => (
         <span key={it.name} className="flex items-center gap-1">
           <span className="size-2.5 shrink-0 rounded-[2px]" style={{ background: it.color }} />
@@ -69,7 +69,7 @@ export function Legend({ items, className }: { items: { name: string; color: str
 
 function NoData({ height }: { height: number }) {
   return (
-    <div className="flex items-center justify-center text-[12px] text-muted-foreground" style={{ height }}>
+    <div className="flex items-center justify-center text-sm text-muted-foreground" style={{ height }}>
       Sem dados para o gráfico.
     </div>
   )
@@ -203,7 +203,7 @@ export function LineChart({ labels, series, height = 200, format = defaultFormat
           ))}
           {labels.map((label, i) =>
             i % ax.every === 0 ? (
-              <text key={i} x={x(i)} y={height - 6} textAnchor="middle" fontSize={10} style={{ fill: "var(--muted-foreground)" }}>
+              <text key={i} x={x(i)} y={height - 6} textAnchor={n > 1 && i === n - 1 ? "end" : "middle"} fontSize={10} style={{ fill: "var(--muted-foreground)" }}>
                 {label}
               </text>
             ) : null,
@@ -238,9 +238,9 @@ export function HBarChart({
     <ul className={cn("flex flex-col gap-2", className)} role="img" aria-label="Gráfico de barras horizontais">
       {list.map((d, i) => (
         <li key={d.label + i} className="min-w-0">
-          <div className="flex items-baseline justify-between gap-2 text-[12px]">
+          <div className="flex items-baseline justify-between gap-2 text-sm">
             <span className="min-w-0 truncate" title={d.label}>{d.label}</span>
-            <span className="shrink-0 font-bold">{format(d.value)}</span>
+            <span className="shrink-0 font-semibold">{format(d.value)}</span>
           </div>
           <div className="mt-0.5 h-2 w-full overflow-hidden rounded-[2px] bg-muted">
             <div className="h-full rounded-[2px]" style={{ width: `${(d.value / max) * 100}%`, background: d.color ?? colorAt(i) }} />
@@ -304,12 +304,12 @@ export function DonutChart({
           {compact.format(total)}
         </text>
       </svg>
-      <ul className="flex min-w-[140px] flex-1 flex-col gap-1 text-[12px]">
+      <ul className="flex min-w-[240px] flex-1 flex-col gap-1 text-sm">
         {list.map((d, i) => (
           <li key={d.label + i} className="flex min-w-0 items-center gap-2">
             <span className="size-2.5 shrink-0 rounded-[2px]" style={{ background: d.color ?? colorAt(i) }} />
             <span className="min-w-0 flex-1 truncate" title={d.label}>{d.label}</span>
-            <span className="shrink-0 font-bold">{format(d.value)}</span>
+            <span className="shrink-0 font-semibold">{format(d.value)}</span>
             <span className="w-11 shrink-0 text-right text-muted-foreground">{((d.value / total) * 100).toFixed(0)}%</span>
           </li>
         ))}

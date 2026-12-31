@@ -1,5 +1,6 @@
 import * as React from "react"
 import QRCode from "qrcode"
+import { nomeSaudacao, nomeBusca } from "@/pages/paciente/util"
 import { toast } from "sonner"
 import {
   Ban,
@@ -34,6 +35,8 @@ import {
   EmptyState,
   Field,
   PacienteSelect,
+  ItemMovel,
+  ListaMovel,
   PageHeader,
   SimpleSelect,
   StatTile,
@@ -153,7 +156,7 @@ export default function Pagamentos() {
   const pac = (id?: string) => db.pacientes.find((p) => p.id === id)
   const lista = db.cobrancas
     .filter((c) => filtro === "todas" || situacao(c, hoje) === filtro)
-    .filter((c) => matches(c.descricao, busca) || matches(pac(c.pacienteId)?.nome, busca))
+    .filter((c) => matches(c.descricao, busca) || matches(nomeBusca(pac(c.pacienteId)), busca))
     .sort((a, b) => b.criadoEm.localeCompare(a.criadoEm) || b.vencimento.localeCompare(a.vencimento))
 
   const mes = hoje.slice(0, 7)
@@ -170,11 +173,11 @@ export default function Pagamentos() {
         subtitle="Cobranças por Pix, link de pagamento, boleto ou cartão"
         icon={<Wallet />}
       >
-        <Button variant="outline" size="sm" onClick={() => setPixOpen(true)}>
+        <Button variant="outline" onClick={() => setPixOpen(true)}>
           <Settings /> Configurar recebimento
         </Button>
         <Button
-          size="sm"
+         
           onClick={() => {
             setReceberInicial("")
             setNovoOpen(true)
@@ -184,9 +187,9 @@ export default function Pagamentos() {
         </Button>
       </PageHeader>
 
-      <div className="flex flex-col gap-3 p-4">
+      <div className="flex flex-col gap-4 page-body">
         {!pixConfigurado(db) && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-[3px] border border-warning/40 bg-warning/10 px-3 py-2 text-[12px]">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-sm">
             <span>Configure a chave Pix da clínica para gerar QR codes de pagamento.</span>
             <Button size="sm" variant="outline" onClick={() => setPixOpen(true)}>
               Configurar Pix
@@ -194,29 +197,29 @@ export default function Pagamentos() {
           </div>
         )}
 
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 max-sm:[&>:last-child:nth-child(odd)]:col-span-2">
           <StatTile label={`Pendentes (${pendentes.length})`} value={money(soma(pendentes))} icon={<QrCode />} onClick={() => setFiltro("pendente")} />
           <StatTile label={`Vencidas (${vencidas.length})`} value={money(soma(vencidas))} icon={<Ban />} tone={vencidas.length ? "bad" : "info"} onClick={() => setFiltro("vencida")} />
           <StatTile label={`Recebidas este mês (${pagasMes.length})`} value={money(soma(pagasMes))} icon={<CheckCircle2 />} tone="ok" onClick={() => setFiltro("paga")} />
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Tabs value={filtro} onValueChange={(v) => setFiltro(v as typeof filtro)}>
-            <TabsList className="flex-wrap">
-              <TabsTrigger value="todas" className="text-[12px]">Todas</TabsTrigger>
-              <TabsTrigger value="pendente" className="text-[12px]">Pendentes</TabsTrigger>
-              <TabsTrigger value="vencida" className="text-[12px]">Vencidas</TabsTrigger>
-              <TabsTrigger value="paga" className="text-[12px]">Pagas</TabsTrigger>
-              <TabsTrigger value="cancelada" className="text-[12px]">Canceladas</TabsTrigger>
+          <Tabs value={filtro} onValueChange={(v) => setFiltro(v as typeof filtro)} className="max-w-full overflow-x-auto">
+            <TabsList>
+              <TabsTrigger value="todas">Todas</TabsTrigger>
+              <TabsTrigger value="pendente">Pendentes</TabsTrigger>
+              <TabsTrigger value="vencida">Vencidas</TabsTrigger>
+              <TabsTrigger value="paga">Pagas</TabsTrigger>
+              <TabsTrigger value="cancelada">Canceladas</TabsTrigger>
             </TabsList>
           </Tabs>
           <div className="relative ml-auto w-full sm:w-64">
             <Search className="absolute top-2 left-2 size-4 text-muted-foreground" />
-            <Input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar paciente ou descrição" className="h-8 pl-8 text-[12px]" aria-label="Buscar cobranças" />
+            <Input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar paciente ou descrição" className="pl-8" aria-label="Buscar cobranças" />
           </div>
         </div>
 
-        <div className="overflow-x-auto rounded-[3px] border bg-background">
+        <div className="overflow-x-auto rounded-xl border bg-card">
           {lista.length === 0 ? (
             <EmptyState text="Nenhuma cobrança encontrada.">
               <Button size="sm" onClick={() => setNovoOpen(true)}>
@@ -224,42 +227,66 @@ export default function Pagamentos() {
               </Button>
             </EmptyState>
           ) : (
-            <Table className="text-[12px]">
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Vencimento</TableHead>
-                  <TableHead>Paciente</TableHead>
-                  <TableHead className="max-sm:hidden">Descrição</TableHead>
-                  <TableHead>Forma</TableHead>
-                  <TableHead className="text-right">Valor</TableHead>
-                  <TableHead>Situação</TableHead>
-                  <TableHead className="w-10" />
-                </TableRow>
-              </TableHeader>
-              <TableBody>
+            <>
+              <div className="hidden lg:block">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Vencimento</TableHead>
+                      <TableHead>Paciente</TableHead>
+                      <TableHead>Descrição</TableHead>
+                      <TableHead>Forma</TableHead>
+                      <TableHead className="text-right">Valor</TableHead>
+                      <TableHead>Situação</TableHead>
+                      <TableHead className="w-10" />
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {lista.map((c) => {
+                      const s = situacao(c, hoje)
+                      return (
+                        <TableRow key={c.id} className="cursor-pointer" onClick={() => setVerId(c.id)}>
+                          <TableCell>{dateBR(c.vencimento)}</TableCell>
+                          <TableCell className="min-w-[160px] whitespace-normal wrap-anywhere">{pac(c.pacienteId)?.nome ?? "—"}</TableCell>
+                          <TableCell className="max-w-[240px] truncate" title={c.descricao}>{c.descricao}</TableCell>
+                          <TableCell>{METODOS[c.metodo].curto}</TableCell>
+                          <TableCell className="text-right font-semibold">{money(c.valor)}</TableCell>
+                          <TableCell>
+                            <StatusPill tone={SITUACAO[s].tone}>{SITUACAO[s].label}</StatusPill>
+                          </TableCell>
+                          <TableCell onClick={(e) => e.stopPropagation()}>
+                            <ConfirmDelete what="esta cobrança" onConfirm={() => updateDB((d) => ({ ...d, cobrancas: d.cobrancas.filter((x) => x.id !== c.id) }))} />
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+              <ListaMovel>
                 {lista.map((c) => {
                   const s = situacao(c, hoje)
                   return (
-                    <TableRow key={c.id} className="cursor-pointer" onClick={() => setVerId(c.id)}>
-                      <TableCell>{dateBR(c.vencimento)}</TableCell>
-                      <TableCell className="max-w-[160px] truncate">{pac(c.pacienteId)?.nome ?? "—"}</TableCell>
-                      <TableCell className="max-w-[240px] truncate max-sm:hidden">{c.descricao}</TableCell>
-                      <TableCell>{METODOS[c.metodo].curto}</TableCell>
-                      <TableCell className="text-right font-bold">{money(c.valor)}</TableCell>
-                      <TableCell>
-                        <StatusPill tone={SITUACAO[s].tone}>{SITUACAO[s].label}</StatusPill>
-                      </TableCell>
-                      <TableCell onClick={(e) => e.stopPropagation()}>
-                        <ConfirmDelete what="esta cobrança" onConfirm={() => updateDB((d) => ({ ...d, cobrancas: d.cobrancas.filter((x) => x.id !== c.id) }))} />
-                      </TableCell>
-                    </TableRow>
+                    <ItemMovel
+                      key={c.id}
+                      titulo={pac(c.pacienteId)?.nome ?? c.descricao}
+                      onAbrir={() => setVerId(c.id)}
+                      detalhe={
+                        <>
+                          <span className="block">{c.descricao}</span>
+                          {METODOS[c.metodo].curto} · vence em {dateBR(c.vencimento)}
+                        </>
+                      }
+                      valor={money(c.valor)}
+                      status={<StatusPill tone={SITUACAO[s].tone}>{SITUACAO[s].label}</StatusPill>}
+                    />
                   )
                 })}
-              </TableBody>
-            </Table>
+              </ListaMovel>
+            </>
           )}
         </div>
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           {isRemote()
             ? backend.gateway
               ? "Provedor de pagamento conectado: boletos, cartões e links são confirmados automaticamente."
@@ -406,8 +433,8 @@ function NovaCobrancaDialog({
         <form id="nova-cobranca" onSubmit={salvar} className="grid gap-3" noValidate>
           <Tabs value={origem} onValueChange={(v) => setOrigem(v as typeof origem)}>
             <TabsList>
-              <TabsTrigger value="receber" className="text-[12px]">De uma conta a receber</TabsTrigger>
-              <TabsTrigger value="avulsa" className="text-[12px]">Cobrança avulsa</TabsTrigger>
+              <TabsTrigger value="receber">Conta a receber</TabsTrigger>
+              <TabsTrigger value="avulsa">Cobrança avulsa</TabsTrigger>
             </TabsList>
           </Tabs>
 
@@ -443,17 +470,17 @@ function NovaCobrancaDialog({
             <SimpleSelect value={metodo} onChange={(v) => setMetodo((v || "pix") as MetodoCobranca)} options={metodoOpts} />
           </Field>
           {metodo === "pix" && !pixConfigurado(db) && (
-            <button type="button" onClick={onConfigurarPix} className="text-left text-[12px] text-link hover:underline">
+            <button type="button" onClick={onConfigurarPix} className="text-left text-sm text-link hover:underline">
               Configurar a chave Pix da clínica
             </button>
           )}
           {origem === "avulsa" && (
-            <label className="flex items-center gap-2 text-[12px]">
+            <label className="flex items-center gap-2 text-sm">
               <Checkbox checked={lancar} onCheckedChange={(c) => setLancar(!!c)} />
               Lançar também em Contas a receber
             </label>
           )}
-          {erro && <p role="alert" className="text-[12px] font-bold text-destructive">{erro}</p>}
+          {erro && <p role="alert" className="text-sm font-semibold text-destructive">{erro}</p>}
         </form>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
@@ -506,7 +533,7 @@ function VerCobrancaDialog({ cobranca, onClose }: { cobranca: Cobranca | null; o
   const link = c.linkUrl || (isRemote() ? linkPublico(c) : "")
   const fone = (p?.celular || p?.telefone || "").replace(/\D/g, "")
   const msg =
-    `Olá${p ? ", " + p.nome.split(" ")[0] : ""}! Segue a cobrança de ${money(c.valor)} referente a "${c.descricao}", ` +
+    `Olá${p ? ", " + nomeSaudacao(p) : ""}! Segue a cobrança de ${money(c.valor)} referente a "${c.descricao}", ` +
     `com vencimento em ${dateBR(c.vencimento)}.` +
     (link ? `\nPague por aqui: ${link}` : c.pixCopiaCola ? `\nPix copia e cola:\n${c.pixCopiaCola}` : "") +
     `\n${db.conta.nomeClinica}`
@@ -558,7 +585,7 @@ function VerCobrancaDialog({ cobranca, onClose }: { cobranca: Cobranca | null; o
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
+      <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             Cobrança <StatusPill tone={SITUACAO[s].tone}>{SITUACAO[s].label}</StatusPill>
@@ -568,10 +595,10 @@ function VerCobrancaDialog({ cobranca, onClose }: { cobranca: Cobranca | null; o
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex flex-col items-center gap-1 rounded-[3px] border bg-muted p-3 text-center">
-          <span className="text-[22px] font-bold text-foreground">{money(c.valor)}</span>
-          <span className="text-[12px] text-muted-foreground">{c.descricao}</span>
-          <span className="text-[11px] text-muted-foreground">
+        <div className="flex flex-col items-center gap-1 rounded-lg border bg-muted p-3 text-center">
+          <span className="text-[22px] font-semibold text-foreground">{money(c.valor)}</span>
+          <span className="text-sm text-muted-foreground">{c.descricao}</span>
+          <span className="text-xs text-muted-foreground">
             {METODOS[c.metodo].label}
             {c.gateway ? ` · via ${c.gateway}` : ""}
             {c.pagoEm ? ` · paga em ${dateBR(c.pagoEm)}` : ""}
@@ -581,11 +608,11 @@ function VerCobrancaDialog({ cobranca, onClose }: { cobranca: Cobranca | null; o
         {c.pixCopiaCola && s !== "paga" && s !== "cancelada" && (
           <div className="flex flex-col items-center gap-2">
             {qr ? (
-              <img src={qr} alt="QR code Pix" className="size-[200px] rounded-[3px] border bg-white p-1" />
+              <img src={qr} alt="QR code Pix" className="size-[200px] rounded-lg border bg-white p-1" />
             ) : (
-              <div className="size-[200px] animate-pulse rounded-[3px] bg-muted" />
+              <div className="size-[200px] animate-pulse rounded-lg bg-muted" />
             )}
-            <Textarea readOnly value={c.pixCopiaCola} className="h-16 resize-none font-mono text-[10px]" aria-label="Pix copia e cola" />
+            <Textarea readOnly value={c.pixCopiaCola} className="h-16 resize-none font-mono text-xs" aria-label="Pix copia e cola" />
             <Button variant="outline" size="sm" onClick={() => copiar(c.pixCopiaCola!, "Código Pix")}>
               <Copy /> Copiar Pix copia e cola
             </Button>
@@ -594,9 +621,9 @@ function VerCobrancaDialog({ cobranca, onClose }: { cobranca: Cobranca | null; o
 
         {link && s !== "cancelada" && (
           <div className="flex flex-col gap-1">
-            <span className="text-[12px] font-bold text-label">Link de pagamento</span>
+            <span className="text-sm font-semibold text-label">Link de pagamento</span>
             <div className="flex gap-2">
-              <Input readOnly value={link} className="h-8 text-[11px]" aria-label="Link de pagamento" />
+              <Input readOnly value={link} aria-label="Link de pagamento" />
               <Button variant="outline" size="icon-sm" aria-label="Copiar link" onClick={() => copiar(link, "Link")}>
                 <Copy />
               </Button>
@@ -637,7 +664,7 @@ function VerCobrancaDialog({ cobranca, onClose }: { cobranca: Cobranca | null; o
         {s !== "paga" && s !== "cancelada" && (
           <div className={cn("flex flex-wrap items-end gap-2 border-t pt-3")}>
             <Field label="Recebido em" htmlFor="cb-pago" className="w-40">
-              <Input id="cb-pago" type="date" value={pagoEm} onChange={(e) => setPagoEm(e.target.value)} className="h-8" />
+              <Input id="cb-pago" type="date" value={pagoEm} onChange={(e) => setPagoEm(e.target.value)} />
             </Field>
             <Button
               size="sm"
@@ -710,7 +737,7 @@ function ConfigPixDialog({ open, onOpenChange }: { open: boolean; onOpenChange: 
           <Field label="Cidade do recebedor" htmlFor="px-cidade">
             <Input id="px-cidade" value={cidade} onChange={(e) => setCidade(e.target.value)} maxLength={40} />
           </Field>
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             Telefone como chave: escreva com +55 e DDD (ex.: +5511999998888).
             {isRemote()
               ? backend.gateway
@@ -718,7 +745,7 @@ function ConfigPixDialog({ open, onOpenChange }: { open: boolean; onOpenChange: 
                 : " Para boleto, cartão e links automáticos, configure um provedor no servidor (veja o README)."
               : ""}
           </p>
-          {erro && <p role="alert" className="text-[12px] font-bold text-destructive">{erro}</p>}
+          {erro && <p role="alert" className="text-sm font-semibold text-destructive">{erro}</p>}
         </form>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>

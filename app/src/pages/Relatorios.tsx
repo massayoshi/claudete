@@ -6,7 +6,17 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { EmptyState, Field, PageHeader, PrestadorSelect, SimpleSelect, escapeHTML, printHTML } from "@/components/common"
+import {
+  EmptyState,
+  escapeHTML,
+  Field,
+  ItemMovel,
+  ListaMovel,
+  PageHeader,
+  PrestadorSelect,
+  printHTML,
+  SimpleSelect,
+} from "@/components/common"
 import { useDB } from "@/lib/db"
 import { dateBR, matches } from "@/lib/format"
 import { navigate, usePath, useQuery } from "@/lib/router"
@@ -87,13 +97,13 @@ function ReportList({ favs, naoEncontrado }: { favs: Favs; naoEncontrado: boolea
     rels.length === 0 ? (
       <EmptyState text="Nenhum relatório aqui." />
     ) : (
-      <ul className="divide-y rounded-[3px] border bg-background">
+      <ul className="divide-y overflow-hidden rounded-xl border bg-card">
         {rels.map((r) => (
           <li key={r.id} className="flex items-center gap-1 pr-2 hover:bg-muted">
             <button type="button" onClick={() => abrir(r.id)} className="flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5 text-left">
               <span className="min-w-0 flex-1">
-                <span className="block text-[13px] font-bold text-foreground">{r.titulo}</span>
-                <span className="block text-[12px] text-muted-foreground">{r.descricao}</span>
+                <span className="block text-sm font-semibold text-foreground">{r.titulo}</span>
+                <span className="block text-sm text-muted-foreground">{r.descricao}</span>
               </span>
               <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
             </button>
@@ -109,11 +119,11 @@ function ReportList({ favs, naoEncontrado }: { favs: Favs; naoEncontrado: boolea
   return (
     <div>
       <PageHeader title="Relatórios" subtitle={`${RELATORIOS.length} relatórios disponíveis`} icon={<FileChartColumn />} />
-      <div className="flex flex-col gap-3 p-4">
-        {naoEncontrado && <p className="text-[12px] text-destructive">O relatório solicitado não foi encontrado.</p>}
+      <div className="flex flex-col gap-4 page-body">
+        {naoEncontrado && <p className="text-sm text-destructive">O relatório solicitado não foi encontrado.</p>}
         <div className="relative w-full sm:w-80">
           <Search className="pointer-events-none absolute top-1/2 left-2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar relatório…" className="h-8 pl-8 text-[12px]" aria-label="Buscar relatório" />
+          <Input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar relatório…" className="pl-8" aria-label="Buscar relatório" />
         </div>
         {busca ? (
           lista(encontrados)
@@ -121,11 +131,11 @@ function ReportList({ favs, naoEncontrado }: { favs: Favs; naoEncontrado: boolea
           <Tabs value={tab} onValueChange={(v) => setTab(String(v))} className="gap-3">
             <div className="max-w-full overflow-x-auto">
               <TabsList className="w-max">
-                <TabsTrigger value="favoritos" className="text-[12px]">
+                <TabsTrigger value="favoritos">
                   <Star /> Favoritos
                 </TabsTrigger>
                 {GRUPOS.map((g) => (
-                  <TabsTrigger key={g.id} value={g.id} className="text-[12px]">
+                  <TabsTrigger key={g.id} value={g.id}>
                     {g.titulo}
                   </TabsTrigger>
                 ))}
@@ -184,6 +194,9 @@ function ReportView({ def, favs }: { def: ReportDef; favs: Favs }) {
     .join(" · ")
 
   const firstLabelCol = res.columns.findIndex((c) => !c.total)
+  // Phones: one block per row, with the name as title and the last amount on the right.
+  const colTitulo = res.columns.find((c) => c.key === "nome") ?? res.columns.find((c) => !isNumeric(c) && c.type !== "date") ?? res.columns[0]
+  const colValor = res.columns.filter((c) => c.type === "money" && c !== colTitulo).at(-1)
 
   function imprimir() {
     const th = res.columns.map((c) => `<th style="${isNumeric(c) ? "text-align:right" : ""}">${escapeHTML(c.label)}</th>`).join("")
@@ -223,28 +236,28 @@ ${res.note ? `<p style="margin-top:12px;color:#555">${escapeHTML(res.note)}</p>`
   return (
     <div>
       <PageHeader title={def.titulo} subtitle={def.descricao} icon={<FileChartColumn />}>
-        <Button size="sm" variant="ghost" onClick={() => navigate(base)}>
+        <Button variant="ghost" onClick={() => navigate(base)}>
           <ArrowLeft /> Relatórios
         </Button>
         <StarButton id={def.id} favs={favs} />
-        <Button size="sm" variant="outline" onClick={imprimir}>
+        <Button variant="outline" onClick={imprimir}>
           <Printer /> Imprimir
         </Button>
-        <Button size="sm" variant="outline" onClick={exportar}>
+        <Button variant="outline" onClick={exportar}>
           <Download /> Exportar CSV
         </Button>
       </PageHeader>
 
-      <div className="flex flex-col gap-3 p-4">
+      <div className="flex flex-col gap-4 page-body">
         {(def.periodo || def.prestador || def.opcoes || def.busca) && (
-          <div className="flex flex-wrap items-end gap-3 rounded-[3px] border bg-panel p-3">
+          <div className="flex flex-wrap items-end gap-3 rounded-lg border bg-panel p-3">
             {def.periodo && (
               <div className="flex flex-wrap items-end gap-2">
                 <Field label={`${periodoLabel} de`} htmlFor="rel-de" className="w-[150px]">
-                  <Input id="rel-de" type="date" value={f.de} onChange={(e) => set({ de: e.target.value })} className="h-8 bg-background text-[12px]" />
+                  <Input id="rel-de" type="date" value={f.de} onChange={(e) => set({ de: e.target.value })} className="bg-background" />
                 </Field>
                 <Field label="até" htmlFor="rel-ate" className="w-[150px]">
-                  <Input id="rel-ate" type="date" value={f.ate} onChange={(e) => set({ ate: e.target.value })} className="h-8 bg-background text-[12px]" />
+                  <Input id="rel-ate" type="date" value={f.ate} onChange={(e) => set({ ate: e.target.value })} className="bg-background" />
                 </Field>
                 <div className="flex flex-wrap gap-1">
                   <Button size="sm" variant={quick(periodoPadrao("mes"))} onClick={() => set(periodoPadrao("mes"))}>Este mês</Button>
@@ -271,16 +284,16 @@ ${res.note ? `<p style="margin-top:12px;color:#555">${escapeHTML(res.note)}</p>`
             )}
             {def.busca && (
               <Field label="Buscar" htmlFor="rel-busca" className="w-full sm:w-[260px]">
-                <Input id="rel-busca" value={f.busca} onChange={(e) => set({ busca: e.target.value })} placeholder={def.busca} className="h-8 bg-background text-[12px]" />
+                <Input id="rel-busca" value={f.busca} onChange={(e) => set({ busca: e.target.value })} placeholder={def.busca} className="bg-background" />
               </Field>
             )}
           </div>
         )}
 
         {res.chart && qtdDados > 0 && (
-          <Card className="rounded-[3px]">
+          <Card>
             <CardHeader>
-              <CardTitle className="text-[13px] font-bold">{res.chart.title ?? "Gráfico"}</CardTitle>
+              <CardTitle className="text-sm font-semibold">{res.chart.title ?? "Gráfico"}</CardTitle>
             </CardHeader>
             <CardContent>
               <ChartView spec={res.chart} />
@@ -288,63 +301,99 @@ ${res.note ? `<p style="margin-top:12px;color:#555">${escapeHTML(res.note)}</p>`
           </Card>
         )}
 
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-muted-foreground">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
           <span>
             <b className="text-foreground">{qtdDados}</b> registro(s){descFiltros ? ` · ${descFiltros}` : ""}
           </span>
         </div>
 
-        <div className="min-w-0 rounded-[3px] border bg-background">
+        <div className="min-w-0 overflow-hidden rounded-xl border bg-card">
           {res.rows.length === 0 ? (
             <EmptyState text="Nenhum registro encontrado com estes filtros." />
           ) : (
-            <Table className="text-[12px]">
-              <TableHeader>
-                <TableRow>
-                  {res.columns.map((c) => (
-                    <TableHead key={c.key} className={cn("whitespace-nowrap", isNumeric(c) && "text-right")}>
-                      {c.label}
-                    </TableHead>
-                  ))}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {visiveis.map((r, i) => (
-                  <TableRow
-                    key={i}
-                    className={cn(r._style === "header" && "bg-muted/60 font-bold hover:bg-muted/60", r._style === "bold" && "font-bold")}
-                  >
-                    {res.columns.map((c) => {
-                      const v = r[c.key]
-                      const neg = isNumeric(c) && typeof v === "number" && v < 0
-                      return (
-                        <TableCell
-                          key={c.key}
-                          className={cn(isNumeric(c) ? "text-right whitespace-nowrap" : "max-w-[320px] truncate", c.type === "date" && "whitespace-nowrap", neg && "text-destructive")}
-                          title={!isNumeric(c) && typeof v === "string" && v.length > 40 ? v : undefined}
-                        >
-                          {formatCell(c, v)}
-                        </TableCell>
-                      )
-                    })}
-                  </TableRow>
-                ))}
-              </TableBody>
-              {tot && (
-                <TableFooter>
-                  <TableRow className="font-bold">
-                    {res.columns.map((c, i) => (
-                      <TableCell key={c.key} className={cn(isNumeric(c) && "text-right whitespace-nowrap")}>
-                        {c.total ? formatCell(c, tot[c.key]) : i === firstLabelCol ? `Total (${qtdDados})` : ""}
-                      </TableCell>
+            <>
+              <div className="hidden lg:block">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      {res.columns.map((c) => (
+                        <TableHead key={c.key} className={cn("whitespace-normal", isNumeric(c) && "text-right")}>
+                          {c.label}
+                        </TableHead>
+                      ))}
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {visiveis.map((r, i) => (
+                      <TableRow
+                        key={i}
+                        className={cn(r._style === "header" && "bg-muted/60 font-semibold hover:bg-muted/60", r._style === "bold" && "font-semibold")}
+                      >
+                        {res.columns.map((c) => {
+                          const v = r[c.key]
+                          const neg = isNumeric(c) && typeof v === "number" && v < 0
+                          return (
+                            <TableCell
+                              key={c.key}
+                              className={cn(isNumeric(c) ? "text-right whitespace-nowrap" : c.type === "date" ? "whitespace-nowrap" : "min-w-[110px] whitespace-normal wrap-anywhere", neg && "text-destructive")}
+                            >
+                              {formatCell(c, v)}
+                            </TableCell>
+                          )
+                        })}
+                      </TableRow>
                     ))}
-                  </TableRow>
-                </TableFooter>
-              )}
-            </Table>
+                  </TableBody>
+                  {tot && (
+                    <TableFooter>
+                      <TableRow className="font-semibold">
+                        {res.columns.map((c, i) => (
+                          <TableCell key={c.key} className={cn(isNumeric(c) && "text-right whitespace-nowrap")}>
+                            {c.total ? formatCell(c, tot[c.key]) : i === firstLabelCol ? `Total (${qtdDados})` : ""}
+                          </TableCell>
+                        ))}
+                      </TableRow>
+                    </TableFooter>
+                  )}
+                </Table>
+              </div>
+              <ListaMovel
+                rodape={
+                  tot && (
+                    <dl className="grid gap-1">
+                      <dt className="font-semibold">Total ({qtdDados})</dt>
+                      {res.columns.filter((c) => c.total).map((c) => (
+                        <dd key={c.key} className="flex justify-between gap-3">
+                          <span className="text-muted-foreground">{c.label}</span>
+                          <b className="tabular-nums">{formatCell(c, tot[c.key])}</b>
+                        </dd>
+                      ))}
+                    </dl>
+                  )
+                }
+              >
+                {visiveis.map((r, i) =>
+                  r._style === "header" ? (
+                    <li key={i} className="bg-muted/60 px-4 py-1.5 text-sm font-semibold text-label">
+                      {formatCell(colTitulo, r[colTitulo.key])}
+                    </li>
+                  ) : (
+                    <ItemMovel
+                      key={i}
+                      titulo={formatCell(colTitulo, r[colTitulo.key]) || "—"}
+                      detalhe={res.columns.map((c) => {
+                        const v = c === colTitulo || c === colValor ? "" : formatCell(c, r[c.key])
+                        return v && <span key={c.key} className="block">{c.label}: {v}</span>
+                      })}
+                      valor={colValor && <span className={cn(Number(r[colValor.key]) < 0 && "text-destructive")}>{formatCell(colValor, r[colValor.key])}</span>}
+                    />
+                  ),
+                )}
+              </ListaMovel>
+            </>
           )}
           {!todos && res.rows.length > LIMITE && (
-            <div className="flex flex-wrap items-center justify-center gap-2 border-t p-2 text-[12px] text-muted-foreground">
+            <div className="flex flex-wrap items-center justify-center gap-2 border-t p-2 text-sm text-muted-foreground">
               Mostrando {LIMITE} de {res.rows.length} linhas.
               <Button size="xs" variant="outline" onClick={() => setTodos(true)}>
                 Mostrar todas
@@ -352,7 +401,7 @@ ${res.note ? `<p style="margin-top:12px;color:#555">${escapeHTML(res.note)}</p>`
             </div>
           )}
         </div>
-        {res.note && <p className="text-[12px] text-muted-foreground">{res.note}</p>}
+        {res.note && <p className="text-sm text-muted-foreground">{res.note}</p>}
       </div>
     </div>
   )

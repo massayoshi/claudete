@@ -1,4 +1,5 @@
 import * as React from "react"
+import { nomesCurtos } from "@/pages/paciente/util"
 import {
   AlertTriangle,
   BarChart3,
@@ -20,12 +21,21 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { EmptyState, PageHeader, PrestadorSelect, StatTile, StatusPill } from "@/components/common"
+import {
+  EmptyState,
+  ItemMovel,
+  ListaMovel,
+  PageHeader,
+  PrestadorSelect,
+  StatTile,
+  StatusPill,
+} from "@/components/common"
 import { BarChart, DonutChart, HBarChart, LineChart } from "@/components/charts"
 import { STATUS_AGENDA } from "@/lib/agenda"
 import { toISODate, todayISO, useDB, type Aviso, type DB, type StatusAgenda } from "@/lib/db"
 import { dateBR, longDateBR, money, parseISO } from "@/lib/format"
 import { navigate } from "@/lib/router"
+import { cn } from "@/lib/utils"
 import { groupBy, pct, sum, ultimosMeses, valorTratamento } from "@/pages/relatorios/helpers"
 
 const STATUS_LIST = Object.keys(STATUS_AGENDA) as StatusAgenda[]
@@ -44,13 +54,14 @@ function semanaAtual(): { de: string; ate: string } {
   return { de: toISODate(ini), ate: toISODate(fim) }
 }
 
-function CardBox({ title, icon, action, children, className }: { title: string; icon?: React.ReactNode; action?: React.ReactNode; children: React.ReactNode; className?: string }) {
+function CardBox({ title, sub, icon, action, children, className }: { title: string; sub?: string; icon?: React.ReactNode; action?: React.ReactNode; children: React.ReactNode; className?: string }) {
   return (
-    <Card className={"min-w-0 rounded-[3px] " + (className ?? "")}>
+    <Card className={cn("min-w-0", className)}>
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
-        <CardTitle className="flex items-center gap-2 text-[13px] font-bold [&_svg]:size-4">
+        <CardTitle className="flex flex-wrap items-center gap-x-2 [&_svg]:size-4">
           {icon}
           {title}
+          {sub && <span className="font-normal text-muted-foreground">{sub}</span>}
         </CardTitle>
         {action}
       </CardHeader>
@@ -61,7 +72,7 @@ function CardBox({ title, icon, action, children, className }: { title: string; 
 
 function SimpleList<T>({ items, empty, render }: { items: T[]; empty: string; render: (x: T) => React.ReactNode }) {
   if (!items.length) return <p className="text-muted-foreground">{empty}</p>
-  return <ul className="flex flex-col gap-1">{items.map(render)}</ul>
+  return <ul className="flex flex-col gap-2.5">{items.map(render)}</ul>
 }
 
 export default function Dashboard() {
@@ -76,15 +87,15 @@ export default function Dashboard() {
 
   return (
     <div>
-      <PageHeader title="Dashboards" subtitle={longDateBR(hoje)} icon={<BarChart3 />} />
+      <PageHeader title="Início" subtitle={longDateBR(hoje)} icon={<BarChart3 />} />
       <Tabs defaultValue="avisos" className="gap-0">
-        <div className="max-w-full overflow-x-auto px-4 pt-3">
+        <div className="page-body overflow-x-auto pb-4!">
           <TabsList className="w-max">
-            <TabsTrigger value="avisos" className="text-[12px]">Avisos</TabsTrigger>
-            <TabsTrigger value="painel" className="text-[12px]">Painel</TabsTrigger>
-            <TabsTrigger value="agenda" className="text-[12px]">Análise de agenda</TabsTrigger>
-            <TabsTrigger value="vendas" className="text-[12px]">Análise de vendas</TabsTrigger>
-            <TabsTrigger value="financeira" className="text-[12px]">Análise financeira</TabsTrigger>
+            <TabsTrigger value="avisos">Avisos</TabsTrigger>
+            <TabsTrigger value="painel">Painel</TabsTrigger>
+            <TabsTrigger value="agenda">Análise de agenda</TabsTrigger>
+            <TabsTrigger value="vendas">Análise de vendas</TabsTrigger>
+            <TabsTrigger value="financeira">Análise financeira</TabsTrigger>
           </TabsList>
         </div>
         <TabsContent value="avisos">
@@ -110,6 +121,7 @@ export default function Dashboard() {
 // ---- Avisos -------------------------------------------------------------------
 
 function AbaAvisos({ db, hoje }: { db: DB; hoje: string }) {
+  const nomeCurto = React.useMemo(() => nomesCurtos(db.pacientes), [db.pacientes])
   const pac = (id?: string) => db.pacientes.find((p) => p.id === id)
   const prest = (id?: string) => db.prestadores.find((p) => p.id === id)
   const semana = semanaAtual()
@@ -152,22 +164,22 @@ function AbaAvisos({ db, hoje }: { db: DB; hoje: string }) {
   const semanaLabel = `${dateBR(semana.de).slice(0, 5)} a ${dateBR(semana.ate).slice(0, 5)}`
 
   return (
-    <div className="flex flex-col gap-3 p-4">
+    <div className="flex flex-col gap-4 page-body">
       {avisos.length > 0 && (
         <div className="flex flex-col gap-2">
           {avisos.map((a) => (
-            <div key={a.id} className="flex gap-3 rounded-[3px] border border-primary/30 bg-primary/5 p-3">
+            <div key={a.id} className="flex gap-3 rounded-xl bg-accent p-4">
               <Megaphone className="mt-0.5 size-4 shrink-0 text-primary" />
               <div className="min-w-0">
-                <p className="text-[13px] font-bold">{a.titulo}</p>
-                {a.texto && <p className="text-[12px] break-words whitespace-pre-wrap text-muted-foreground">{a.texto}</p>}
+                <p className="text-sm font-semibold">{a.titulo}</p>
+                {a.texto && <p className="text-sm break-words whitespace-pre-wrap text-foreground/75">{a.texto}</p>}
               </div>
             </div>
           ))}
         </div>
       )}
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatTile label="Agendados hoje" value={agHoje.length} icon={<CalendarDays />} onClick={() => navigate("/app/agenda")} />
         <StatTile label="Pacientes ativos" value={db.pacientes.filter((p) => p.ativo).length} icon={<Users />} onClick={() => navigate("/app/pacientes")} />
         <StatTile
@@ -180,10 +192,10 @@ function AbaAvisos({ db, hoje }: { db: DB; hoje: string }) {
         <StatTile label="A pagar nos próximos 7 dias" value={money(sum(pagar7, (c) => c.valor))} icon={<ReceiptText />} tone="warn" onClick={() => navigate("/app/pagar")} />
       </div>
 
-      <div className="grid gap-3 lg:grid-cols-3">
-        <Card className="min-w-0 rounded-[3px] lg:col-span-2">
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Card className="min-w-0 lg:col-span-2">
           <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle className="text-[13px] font-bold">Agenda de hoje</CardTitle>
+            <CardTitle>Agenda de hoje</CardTitle>
             <Button variant="outline" size="sm" onClick={() => navigate("/app/agenda")}>
               Abrir agenda
             </Button>
@@ -201,13 +213,13 @@ function AbaAvisos({ db, hoje }: { db: DB; hoje: string }) {
                       <button
                         type="button"
                         onClick={() => a.pacienteId && navigate("/app/pacientes/" + a.pacienteId)}
-                        className="flex w-full items-center gap-3 px-4 py-2 text-left hover:bg-muted"
+                        className="flex w-full items-center gap-4 px-5 py-3 text-left transition-colors hover:bg-muted"
                       >
-                        <span className="w-12 font-bold text-foreground">{a.hora}</span>
+                        <span className="w-11 font-medium text-foreground tabular-nums">{a.hora}</span>
                         <span className="h-6 w-1 rounded-full" style={{ background: pr?.cor ?? "#ccc" }} />
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate text-[13px]">{pac(a.pacienteId)?.nome ?? "Paciente removido"}</span>
-                          <span className="block text-[11px] text-muted-foreground">{pr?.apelido}</span>
+                          <span className="block font-medium wrap-anywhere" title={pac(a.pacienteId)?.nome}>{nomeCurto(a.pacienteId)}</span>
+                          <span className="block text-xs text-muted-foreground">{pr?.apelido}</span>
                         </span>
                         <StatusPill tone={st.tone}>{st.label}</StatusPill>
                       </button>
@@ -219,7 +231,7 @@ function AbaAvisos({ db, hoje }: { db: DB; hoje: string }) {
           </CardContent>
         </Card>
 
-        <CardBox title="Entradas × saídas (6 meses)">
+        <CardBox title="Entradas e saídas" sub="6 meses" className="h-fit">
           <BarChart
             labels={meses.map((m) => m.label)}
             height={170}
@@ -231,15 +243,17 @@ function AbaAvisos({ db, hoje }: { db: DB; hoje: string }) {
             ]}
           />
         </CardBox>
+      </div>
 
-        <CardBox title={`Aniversários da semana (${semanaLabel})`} icon={<Cake className="text-primary" />}>
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <CardBox title="Aniversários da semana" sub={semanaLabel} icon={<Cake className="text-primary" />}>
           <SimpleList
             items={anivSemana}
             empty="Nenhum aniversariante nesta semana."
             render={({ p, data }) => (
               <li key={p.id} className="flex justify-between gap-2">
-                <a className="truncate text-link hover:underline" href={"#/app/pacientes/" + p.id}>{p.nome}</a>
-                <span className={data === hoje ? "shrink-0 font-bold text-primary" : "shrink-0 text-muted-foreground"}>
+                <a className="min-w-0 text-link wrap-anywhere hover:underline" title={p.nome} href={"#/app/pacientes/" + p.id}>{nomeCurto(p.id)}</a>
+                <span className={data === hoje ? "shrink-0 font-semibold text-primary" : "shrink-0 text-muted-foreground"}>
                   {data === hoje ? "Hoje!" : dateBR(data).slice(0, 5)}
                 </span>
               </li>
@@ -253,7 +267,7 @@ function AbaAvisos({ db, hoje }: { db: DB; hoje: string }) {
             empty="Nenhum aniversariante este mês."
             render={(p) => (
               <li key={p.id} className="flex justify-between gap-2">
-                <a className="truncate text-link hover:underline" href={"#/app/pacientes/" + p.id}>{p.nome}</a>
+                <a className="min-w-0 text-link wrap-anywhere hover:underline" title={p.nome} href={"#/app/pacientes/" + p.id}>{nomeCurto(p.id)}</a>
                 <span className="shrink-0 text-muted-foreground">{dateBR(p.nascimento).slice(0, 5)}</span>
               </li>
             )}
@@ -266,47 +280,47 @@ function AbaAvisos({ db, hoje }: { db: DB; hoje: string }) {
             empty="Nenhum atendimento registrado ontem."
             render={(a) => (
               <li key={a.id} className="flex justify-between gap-2">
-                <a className="truncate text-link hover:underline" href={"#/app/pacientes/" + a.pacienteId}>{pac(a.pacienteId)?.nome ?? "Paciente removido"}</a>
+                <a className="min-w-0 text-link wrap-anywhere hover:underline" title={pac(a.pacienteId)?.nome} href={"#/app/pacientes/" + a.pacienteId}>{nomeCurto(a.pacienteId)}</a>
                 <span className="shrink-0 text-muted-foreground">{a.hora} · {prest(a.prestadorId)?.apelido}</span>
               </li>
             )}
           />
         </CardBox>
 
-        <CardBox title={`Retornos previstos no mês (${retornosMes.length})`} icon={<CalendarClock className="text-primary" />}>
+        <CardBox title="Retornos do mês" sub={String(retornosMes.length)} icon={<CalendarClock className="text-primary" />}>
           <SimpleList
             items={retornosMes.slice(0, 12)}
             empty="Nenhum retorno pendente neste mês."
             render={(r) => (
               <li key={r.id} className="flex justify-between gap-2">
-                <a className="truncate text-link hover:underline" href={"#/app/pacientes/" + r.pacienteId}>{pac(r.pacienteId)?.nome ?? "Paciente removido"}</a>
+                <a className="min-w-0 text-link wrap-anywhere hover:underline" title={pac(r.pacienteId)?.nome} href={"#/app/pacientes/" + r.pacienteId}>{nomeCurto(r.pacienteId)}</a>
                 <span className={r.previsao < hoje ? "shrink-0 text-destructive" : "shrink-0 text-muted-foreground"}>{dateBR(r.previsao).slice(0, 5)}</span>
               </li>
             )}
           />
         </CardBox>
 
-        <CardBox title={`Contas a pagar da semana (${semanaLabel})`} icon={<ReceiptText className="text-warning" />}>
+        <CardBox title="A pagar na semana" sub={semanaLabel} icon={<ReceiptText className="text-warning" />}>
           <SimpleList
             items={despSemana}
             empty="Nenhuma conta a pagar nesta semana."
             render={(c) => (
               <li key={c.id} className="flex justify-between gap-2">
-                <span className="truncate">{dateBR(c.vencimento).slice(0, 5)} · {c.fornecedor || c.descricao}</span>
-                <span className={c.vencimento < hoje ? "shrink-0 font-bold text-destructive" : "shrink-0 font-bold"}>{money(c.valor)}</span>
+                <span className="min-w-0 wrap-anywhere">{dateBR(c.vencimento).slice(0, 5)} · {c.fornecedor || c.descricao}</span>
+                <span className={c.vencimento < hoje ? "shrink-0 font-semibold text-destructive" : "shrink-0 font-semibold"}>{money(c.valor)}</span>
               </li>
             )}
           />
         </CardBox>
 
-        <CardBox title={`Recebimentos da semana (${semanaLabel})`} icon={<HandCoins className="text-success" />}>
+        <CardBox title="A receber na semana" sub={semanaLabel} icon={<HandCoins className="text-success" />}>
           <SimpleList
             items={recSemana}
             empty="Nenhum recebimento previsto nesta semana."
             render={(c) => (
               <li key={c.id} className="flex justify-between gap-2">
-                <span className="truncate">{dateBR(c.vencimento).slice(0, 5)} · {pac(c.pacienteId)?.nome ?? c.descricao}</span>
-                <span className={c.vencimento < hoje ? "shrink-0 font-bold text-destructive" : "shrink-0 font-bold text-success"}>{money(c.valor)}</span>
+                <span className="min-w-0 wrap-anywhere" title={pac(c.pacienteId)?.nome}>{dateBR(c.vencimento).slice(0, 5)} · {c.pacienteId ? nomeCurto(c.pacienteId) : c.descricao}</span>
+                <span className={c.vencimento < hoje ? "shrink-0 font-semibold text-destructive" : "shrink-0 font-semibold text-success"}>{money(c.valor)}</span>
               </li>
             )}
           />
@@ -318,8 +332,8 @@ function AbaAvisos({ db, hoje }: { db: DB; hoje: string }) {
             empty="Todos os itens acima do mínimo."
             render={(p) => (
               <li key={p.id} className="flex justify-between gap-2">
-                <span className="truncate">{p.nome}</span>
-                <span className="shrink-0 font-bold text-destructive">{p.quantidade} {p.unidade}</span>
+                <span className="min-w-0 wrap-anywhere">{p.nome}</span>
+                <span className="shrink-0 font-semibold text-destructive">{p.quantidade} {p.unidade}</span>
               </li>
             )}
           />
@@ -331,8 +345,8 @@ function AbaAvisos({ db, hoje }: { db: DB; hoje: string }) {
             empty="Nenhuma conta vencida."
             render={(c) => (
               <li key={c.id} className="flex justify-between gap-2">
-                <span className="truncate">{pac(c.pacienteId)?.nome ?? c.descricao}</span>
-                <span className="shrink-0 font-bold text-destructive">{money(c.valor)}</span>
+                <span className="min-w-0 wrap-anywhere" title={pac(c.pacienteId)?.nome}>{c.pacienteId ? nomeCurto(c.pacienteId) : c.descricao}</span>
+                <span className="shrink-0 font-semibold text-destructive">{money(c.valor)}</span>
               </li>
             )}
           />
@@ -345,6 +359,7 @@ function AbaAvisos({ db, hoje }: { db: DB; hoje: string }) {
 // ---- Painel -------------------------------------------------------------------
 
 function AbaPainel({ db, hoje, prestadorId, filtro }: { db: DB; hoje: string; prestadorId: string; filtro: React.ReactNode }) {
+  const nomeCurto = React.useMemo(() => nomesCurtos(db.pacientes), [db.pacientes])
   const mesKey = hoje.slice(0, 7)
   const doPrest = (id?: string) => !prestadorId || id === prestadorId
   const pacientes = db.pacientes.filter((p) => p.ativo && doPrest(p.prestadorId))
@@ -360,12 +375,12 @@ function AbaPainel({ db, hoje, prestadorId, filtro }: { db: DB; hoje: string; pr
   const aReceber = sum(db.receber.filter((c) => !c.pagoEm && c.vencimento.startsWith(mesKey)), (c) => c.valor)
 
   return (
-    <div className="flex flex-col gap-3 p-4">
+    <div className="flex flex-col gap-4 page-body">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-[12px] text-muted-foreground">Indicadores do mês atual. O filtro de profissional vale para pacientes, agenda, produção e orçamentos.</p>
+        <p className="text-sm text-muted-foreground">Indicadores do mês atual. O filtro de profissional vale para pacientes, agenda, produção e orçamentos.</p>
         {filtro}
       </div>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatTile label="Pacientes ativos" value={pacientes.length} icon={<Users />} onClick={() => navigate("/app/pacientes")} />
         <StatTile label="Novos pacientes no mês" value={novos.length} icon={<UserPlus />} tone="ok" />
         <StatTile label="Agendamentos no mês" value={agMes.filter((a) => a.status !== "desmarcado").length} icon={<CalendarCheck2 />} onClick={() => navigate("/app/agenda")} />
@@ -375,7 +390,7 @@ function AbaPainel({ db, hoje, prestadorId, filtro }: { db: DB; hoje: string; pr
         <StatTile label="Produção realizada no mês" value={money(producao)} icon={<BarChart3 />} />
         <StatTile label={`Orçamentos em aberto (${orcAbertos.length})`} value={money(valorOrc)} icon={<ClipboardList />} tone="warn" />
       </div>
-      <div className="grid gap-3 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-2">
         <CardBox title="Agendamentos do mês por situação">
           <DonutChart
             data={STATUS_LIST.map((s) => ({ label: STATUS_AGENDA[s].label, value: agMes.filter((a) => a.status === s).length, color: STATUS_AGENDA[s].color }))}
@@ -387,10 +402,10 @@ function AbaPainel({ db, hoje, prestadorId, filtro }: { db: DB; hoje: string; pr
             empty="Nenhum orçamento pendente."
             render={(t) => (
               <li key={t.id} className="flex justify-between gap-2">
-                <a className="truncate text-link hover:underline" href={"#/app/pacientes/" + t.pacienteId}>
-                  {db.pacientes.find((p) => p.id === t.pacienteId)?.nome ?? "Paciente removido"} · {t.titulo}
+                <a className="min-w-0 text-link wrap-anywhere hover:underline" title={db.pacientes.find((p) => p.id === t.pacienteId)?.nome} href={"#/app/pacientes/" + t.pacienteId}>
+                  {nomeCurto(t.pacienteId)} · {t.titulo}
                 </a>
-                <span className="shrink-0 font-bold">{money(valorTratamento(db, t).liquido)}</span>
+                <span className="shrink-0 font-semibold">{money(valorTratamento(db, t).liquido)}</span>
               </li>
             )}
           />
@@ -422,12 +437,12 @@ function AbaAgenda({ db, prestadorId, filtro }: { db: DB; prestadorId: string; f
   })
 
   return (
-    <div className="flex flex-col gap-3 p-4">
+    <div className="flex flex-col gap-4 page-body">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-[12px] text-muted-foreground">Últimos 6 meses ({dateBR(meses[0].de)} a {dateBR(meses[5].ate)}).</p>
+        <p className="text-sm text-muted-foreground">Últimos 6 meses ({dateBR(meses[0].de)} a {dateBR(meses[5].ate)}).</p>
         {filtro}
       </div>
-      <div className="grid gap-3 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-2">
         <CardBox title="Agendamentos por mês e situação" className="lg:col-span-2">
           <BarChart
             stacked
@@ -456,35 +471,53 @@ function AbaAgenda({ db, prestadorId, filtro }: { db: DB; prestadorId: string; f
           {linhas.length === 0 ? (
             <p className="text-muted-foreground">Nenhum agendamento no período.</p>
           ) : (
-            <Table className="text-[12px]">
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Profissional</TableHead>
-                  <TableHead className="text-right">Agendamentos</TableHead>
-                  <TableHead className="text-right">Atendidos</TableHead>
-                  <TableHead className="text-right">Faltas</TableHead>
-                  <TableHead className="text-right">Desmarcados</TableHead>
-                  <TableHead className="text-right">Comparecimento</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {linhas.map((l) => (
-                  <TableRow key={l.id}>
-                    <TableCell>
-                      <span className="flex items-center gap-2">
-                        <span className="size-2.5 shrink-0 rounded-full" style={{ background: l.cor ?? "#ccc" }} />
-                        {l.nome}
-                      </span>
-                    </TableCell>
-                    <TableCell className="text-right">{l.total}</TableCell>
-                    <TableCell className="text-right">{l.at}</TableCell>
-                    <TableCell className="text-right">{l.fa}</TableCell>
-                    <TableCell className="text-right">{l.de}</TableCell>
-                    <TableCell className="text-right font-bold">{l.at + l.fa ? fmtPct(l.taxa) : "—"}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+            <>
+              <div className="hidden md:block">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Profissional</TableHead>
+                      <TableHead className="text-right">Agendamentos</TableHead>
+                      <TableHead className="text-right">Atendidos</TableHead>
+                      <TableHead className="text-right">Faltas</TableHead>
+                      <TableHead className="text-right">Desmarcados</TableHead>
+                      <TableHead className="text-right">Comparecimento</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {linhas.map((l) => (
+                      <TableRow key={l.id}>
+                        <TableCell>
+                          <span className="flex items-center gap-2">
+                            <span className="size-2.5 shrink-0 rounded-full" style={{ background: l.cor ?? "#ccc" }} />
+                            {l.nome}
+                          </span>
+                        </TableCell>
+                        <TableCell className="text-right">{l.total}</TableCell>
+                        <TableCell className="text-right">{l.at}</TableCell>
+                        <TableCell className="text-right">{l.fa}</TableCell>
+                        <TableCell className="text-right">{l.de}</TableCell>
+                        <TableCell className="text-right font-semibold">{l.at + l.fa ? fmtPct(l.taxa) : "—"}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+              <div className="-mx-4">
+                <ListaMovel ate="md">
+                  {linhas.map((l) => (
+                    <ItemMovel
+                      key={l.id}
+                      inicio={<span className="mt-1.5 size-2.5 shrink-0 rounded-full" style={{ background: l.cor ?? "#ccc" }} />}
+                      titulo={l.nome}
+                      detalhe={`${l.total} agendamentos · ${l.at} atendidos · ${l.fa} faltas · ${l.de} desmarcados`}
+                      valor={l.at + l.fa ? fmtPct(l.taxa) : "—"}
+                      status={<span className="text-xs text-muted-foreground">comparecimento</span>}
+                    />
+                  ))}
+                </ListaMovel>
+              </div>
+            </>
           )}
         </CardBox>
       </div>
@@ -518,18 +551,18 @@ function AbaVendas({ db, prestadorId, filtro }: { db: DB; prestadorId: string; f
   const totAp = sum(linhas, (l) => l.ap)
 
   return (
-    <div className="flex flex-col gap-3 p-4">
+    <div className="flex flex-col gap-4 page-body">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-[12px] text-muted-foreground">Tratamentos (orçamentos) dos últimos 6 meses.</p>
+        <p className="text-sm text-muted-foreground">Tratamentos (orçamentos) dos últimos 6 meses.</p>
         {filtro}
       </div>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatTile label="Orçamentos abertos (6 meses)" value={totQtd} icon={<ClipboardList />} />
         <StatTile label="Aprovados (6 meses)" value={totAp} icon={<CalendarCheck2 />} tone="ok" />
         <StatTile label="Conversão" value={fmtPct(pct(totAp, totQtd))} icon={<Percent />} tone="info" />
         <StatTile label="Valor aprovado (6 meses)" value={money(sum(valorAprov, (v) => v))} icon={<Wallet />} tone="ok" />
       </div>
-      <div className="grid gap-3 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-2">
         <CardBox title="Tratamentos abertos × aprovados por mês">
           <BarChart
             height={210}
@@ -548,31 +581,53 @@ function AbaVendas({ db, prestadorId, filtro }: { db: DB; prestadorId: string; f
           {linhas.length === 0 ? (
             <p className="text-muted-foreground">Nenhum tratamento aberto no período.</p>
           ) : (
-            <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
-              <Table className="text-[12px]">
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Profissional</TableHead>
-                    <TableHead className="text-right">Orçamentos</TableHead>
-                    <TableHead className="text-right">Aprovados</TableHead>
-                    <TableHead className="text-right">Conversão</TableHead>
-                    <TableHead className="text-right">Valor orçado</TableHead>
-                    <TableHead className="text-right">Valor aprovado</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {linhas.map((l) => (
-                    <TableRow key={l.id}>
-                      <TableCell>{l.nome}</TableCell>
-                      <TableCell className="text-right">{l.qtd}</TableCell>
-                      <TableCell className="text-right">{l.ap}</TableCell>
-                      <TableCell className="text-right font-bold">{fmtPct(l.conv)}</TableCell>
-                      <TableCell className="text-right whitespace-nowrap">{money(l.orcado)}</TableCell>
-                      <TableCell className="text-right whitespace-nowrap">{money(l.aprovado)}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+            <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_220px]">
+              <>
+                <div className="hidden md:block">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Profissional</TableHead>
+                        <TableHead className="text-right">Orçamentos</TableHead>
+                        <TableHead className="text-right">Aprovados</TableHead>
+                        <TableHead className="text-right">Conversão</TableHead>
+                        <TableHead className="text-right">Valor orçado</TableHead>
+                        <TableHead className="text-right">Valor aprovado</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {linhas.map((l) => (
+                        <TableRow key={l.id}>
+                          <TableCell>{l.nome}</TableCell>
+                          <TableCell className="text-right">{l.qtd}</TableCell>
+                          <TableCell className="text-right">{l.ap}</TableCell>
+                          <TableCell className="text-right font-semibold">{fmtPct(l.conv)}</TableCell>
+                          <TableCell className="text-right whitespace-nowrap">{money(l.orcado)}</TableCell>
+                          <TableCell className="text-right whitespace-nowrap">{money(l.aprovado)}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+                <div className="-mx-4 md:hidden">
+                  <ListaMovel ate="md">
+                    {linhas.map((l) => (
+                      <ItemMovel
+                        key={l.id}
+                        titulo={l.nome}
+                        detalhe={
+                          <>
+                            {l.ap} de {l.qtd} orçamento(s) aprovado(s)
+                            <span className="block">{money(l.aprovado)} de {money(l.orcado)}</span>
+                          </>
+                        }
+                        valor={fmtPct(l.conv)}
+                        status={<span className="text-xs text-muted-foreground">conversão</span>}
+                      />
+                    ))}
+                  </ListaMovel>
+                </div>
+              </>
               <HBarChart data={linhas.map((l) => ({ label: l.nome, value: Math.round(l.conv * 10) / 10 }))} format={fmtPct} />
             </div>
           )}
@@ -595,14 +650,14 @@ function AbaFinanceira({ db }: { db: DB }) {
   const totDesp = sum(despesas, (v) => v)
 
   return (
-    <div className="flex flex-col gap-3 p-4">
-      <p className="text-[12px] text-muted-foreground">Valores efetivamente recebidos e pagos nos últimos 6 meses ({dateBR(meses[0].de)} a {dateBR(meses[5].ate)}).</p>
-      <div className="grid gap-3 sm:grid-cols-3">
+    <div className="flex flex-col gap-4 page-body">
+      <p className="text-sm text-muted-foreground">Valores efetivamente recebidos e pagos nos últimos 6 meses ({dateBR(meses[0].de)} a {dateBR(meses[5].ate)}).</p>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 max-sm:[&>:last-child:nth-child(odd)]:col-span-2">
         <StatTile label="Receitas (6 meses)" value={money(totRec)} icon={<HandCoins />} tone="ok" />
         <StatTile label="Despesas (6 meses)" value={money(totDesp)} icon={<ReceiptText />} tone="bad" />
         <StatTile label="Resultado (6 meses)" value={money(totRec - totDesp)} icon={<Wallet />} tone={totRec - totDesp < 0 ? "bad" : "info"} />
       </div>
-      <div className="grid gap-3 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-2">
         <CardBox title="Receitas × despesas por mês">
           <BarChart
             height={220}
@@ -619,26 +674,45 @@ function AbaFinanceira({ db }: { db: DB }) {
           <DonutChart data={porCat.sort((a, b) => b.value - a.value)} format={fmtMoney} />
         </CardBox>
         <CardBox title="Resultado mensal" className="lg:col-span-2">
-          <Table className="text-[12px]">
-            <TableHeader>
-              <TableRow>
-                <TableHead>Mês</TableHead>
-                <TableHead className="text-right">Receitas</TableHead>
-                <TableHead className="text-right">Despesas</TableHead>
-                <TableHead className="text-right">Resultado</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {meses.map((m, i) => (
-                <TableRow key={m.key}>
-                  <TableCell>{m.label}</TableCell>
-                  <TableCell className="text-right whitespace-nowrap text-success">{money(receitas[i])}</TableCell>
-                  <TableCell className="text-right whitespace-nowrap text-destructive">{money(despesas[i])}</TableCell>
-                  <TableCell className={"text-right font-bold whitespace-nowrap " + (resultado[i] < 0 ? "text-destructive" : "")}>{money(resultado[i])}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+            <div className="hidden md:block">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Mês</TableHead>
+                    <TableHead className="text-right">Receitas</TableHead>
+                    <TableHead className="text-right">Despesas</TableHead>
+                    <TableHead className="text-right">Resultado</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {meses.map((m, i) => (
+                    <TableRow key={m.key}>
+                      <TableCell>{m.label}</TableCell>
+                      <TableCell className="text-right whitespace-nowrap text-success">{money(receitas[i])}</TableCell>
+                      <TableCell className="text-right whitespace-nowrap text-destructive">{money(despesas[i])}</TableCell>
+                      <TableCell className={"text-right font-semibold whitespace-nowrap " + (resultado[i] < 0 ? "text-destructive" : "")}>{money(resultado[i])}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+            <div className="-mx-4">
+              <ListaMovel ate="md">
+                {meses.map((m, i) => (
+                  <ItemMovel
+                    key={m.key}
+                    titulo={m.label}
+                    detalhe={
+                      <>
+                        Receitas {money(receitas[i])}
+                        <span className="block">Despesas {money(despesas[i])}</span>
+                      </>
+                    }
+                    valor={<span className={resultado[i] < 0 ? "text-destructive" : undefined}>{money(resultado[i])}</span>}
+                  />
+                ))}
+              </ListaMovel>
+            </div>
         </CardBox>
       </div>
     </div>

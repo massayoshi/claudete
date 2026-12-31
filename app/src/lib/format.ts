@@ -46,11 +46,17 @@ export function fromMinutes(min: number): string {
   return `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`
 }
 
+/** Lower case without accents, for comparing text. */
+export function semAcento(s: string): string {
+  return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+}
+
 /** Case/accent-insensitive "contains". */
 export function matches(text: string | undefined, q: string): boolean {
   if (!q) return true
-  const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
-  return norm(text ?? "").includes(norm(q))
+  // Every word, in any order: "ana prado" finds "Ana Almeida Prado".
+  const t = semAcento(text ?? "")
+  return semAcento(q).trim().split(/\s+/).every((w) => t.includes(w))
 }
 
 /** Parses "1.234,56" or "1234.56" into a number. */

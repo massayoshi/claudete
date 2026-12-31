@@ -1,4 +1,5 @@
 import * as React from "react"
+import { nomesCurtos, nomeSaudacao } from "@/pages/paciente/util"
 import { toast } from "sonner"
 import { CalendarClock, CalendarPlus, CircleCheck, MessageCircle, Pencil, Plus, Undo2, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -19,7 +20,7 @@ import {
   EmptyState,
   Field,
   PacienteSelect,
-  PageHeader,
+  ItemMovel, ListaMovel, PageHeader,
   PrestadorSelect,
   SimpleSelect,
   StatusPill,
@@ -73,6 +74,7 @@ function waNumero(p?: Paciente): string {
 
 export default function Retornos() {
   const db = useDB()
+  const nomeCurto = React.useMemo(() => nomesCurtos(db.pacientes), [db.pacientes])
   const hoje = todayISO()
   const query = useQuery()
   const qPaciente = query.get("paciente") ?? ""
@@ -126,7 +128,7 @@ export default function Retornos() {
     const numero = waNumero(p)
     if (!p || !numero) return toast.error("Este paciente não tem celular cadastrado.")
     const clinica = db.conta.nomeClinica || "clínica"
-    const primeiro = p.nome.split(" ")[0]
+    const primeiro = nomeSaudacao(p)
     const texto =
       `Olá, ${primeiro}! Aqui é da ${clinica}. ` +
       `Está chegando a hora da sua consulta de retorno (prevista para ${dateBR(r.previsao)}). ` +
@@ -144,6 +146,52 @@ export default function Retornos() {
     })
   }
 
+  const acoes = (r: Retorno) => (
+    <div className="flex justify-end gap-1">
+      {r.realizadoEm ? (
+        <Button variant="ghost" size="icon-sm" title="Desfazer realizado" aria-label="Desfazer realizado" onClick={() => marcar(r, false)}>
+          <Undo2 />
+        </Button>
+      ) : (
+        <>
+          <Button variant="outline" size="sm" onClick={() => marcar(r, true)} title="Marcar realizado">
+            <CircleCheck /> Realizado
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            title="Agendar"
+            aria-label="Agendar"
+            onClick={() => navigate("/app/agenda?paciente=" + encodeURIComponent(r.pacienteId))}
+          >
+            <CalendarPlus />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            title={waNumero(pac(r.pacienteId)) ? "Lembrar por WhatsApp" : "Paciente sem celular"}
+            aria-label="WhatsApp"
+            disabled={!waNumero(pac(r.pacienteId))}
+            className="text-success hover:text-success"
+            onClick={() => whatsapp(r)}
+          >
+            <MessageCircle />
+          </Button>
+        </>
+      )}
+      <Button variant="ghost" size="icon-sm" title="Editar" aria-label="Editar" onClick={() => setEdit({ ...r })}>
+        <Pencil />
+      </Button>
+      <ConfirmDelete
+        what={`o retorno de ${pac(r.pacienteId)?.nome ?? "paciente"} previsto para ${dateBR(r.previsao)}`}
+        onConfirm={() => {
+          remove("retornos", r.id)
+          toast.success("Retorno excluído.")
+        }}
+      />
+    </div>
+  )
+
   return (
     <div>
       <PageHeader
@@ -151,12 +199,12 @@ export default function Retornos() {
         subtitle={pacienteNome ? `Retornos de ${pacienteNome}` : `${db.retornos.filter((r) => situacao(r, hoje) === "atrasado").length} atrasado(s)`}
         icon={<CalendarClock />}
       >
-        <Button size="sm" onClick={() => setEdit(novo())}>
+        <Button onClick={() => setEdit(novo())}>
           <Plus /> Novo retorno
         </Button>
       </PageHeader>
 
-      <div className="flex flex-col gap-3 p-4">
+      <div className="flex flex-col gap-4 page-body">
         <div className="flex flex-wrap items-end gap-3">
           <div className="flex flex-wrap gap-1" role="group" aria-label="Filtro rápido">
             {FILTROS.map((f) => {
@@ -170,7 +218,7 @@ export default function Retornos() {
                   onClick={() => setFiltro(f.id)}
                 >
                   {f.label}
-                  <span className={cn("rounded-full px-1.5 text-[10px]", filtro === f.id ? "bg-white/25" : "bg-muted")}>{n}</span>
+                  <span className={cn("rounded-full px-1.5 text-xs", filtro === f.id ? "bg-black/20" : "bg-muted")}>{n}</span>
                 </Button>
               )
             })}
@@ -185,7 +233,7 @@ export default function Retornos() {
           )}
         </div>
 
-        <div className="overflow-x-auto rounded-[3px] border bg-background">
+        <div className="overflow-x-auto rounded-xl border bg-card">
           {lista.length === 0 ? (
             <EmptyState text="Nenhum retorno encontrado neste filtro.">
               <Button size="sm" variant="outline" onClick={() => setEdit(novo())}>
@@ -193,107 +241,95 @@ export default function Retornos() {
               </Button>
             </EmptyState>
           ) : (
-            <Table className="text-[13px]">
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Prestador</TableHead>
-                  <TableHead>Paciente</TableHead>
-                  <TableHead>Previsão</TableHead>
-                  <TableHead>Motivo</TableHead>
-                  <TableHead>Situação</TableHead>
-                  <TableHead className="text-right">Ações</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
+            <>
+              <div className="hidden lg:block">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Prestador</TableHead>
+                      <TableHead>Paciente</TableHead>
+                      <TableHead>Previsão</TableHead>
+                      <TableHead>Motivo</TableHead>
+                      <TableHead>Situação</TableHead>
+                      <TableHead className="text-right">Ações</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {lista.map((r) => {
+                      const st = situacao(r, hoje)
+                      const p = pac(r.pacienteId)
+                      const pr = prest(r.prestadorId)
+                      const fone = p?.celular || p?.telefone
+                      return (
+                        <TableRow key={r.id}>
+                          <TableCell className="text-sm whitespace-nowrap">
+                            {pr ? (
+                              <span className="flex items-center gap-1.5">
+                                <span className="size-2.5 rounded-full" style={{ background: pr.cor }} />
+                                {pr.apelido || pr.nome}
+                              </span>
+                            ) : (
+                              <span className="text-muted-foreground">—</span>
+                            )}
+                          </TableCell>
+                          <TableCell className="w-[50%] max-w-0">
+                            <button
+                              type="button"
+                              className="block max-w-full text-left font-semibold whitespace-normal wrap-anywhere hover:text-primary hover:underline"
+                              title={p?.nome}
+                              onClick={() => p && navigate("/app/pacientes/" + p.id)}
+                            >
+                              {nomeCurto(r.pacienteId)}
+                            </button>
+                            {fone && <span className="block text-xs text-muted-foreground">{fone}</span>}
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap">
+                            <span className={cn("block font-semibold", st === "atrasado" && "text-destructive")}>{mesAno(r.previsao)}</span>
+                            <span className="block text-xs text-muted-foreground">{dateBR(r.previsao)}</span>
+                          </TableCell>
+                          <TableCell className="w-[50%] max-w-0 text-sm">
+                            <span className="block truncate" title={r.motivo}>{r.motivo || <span className="text-muted-foreground">—</span>}</span>
+                            {r.obs && <span className="block truncate text-xs text-muted-foreground" title={r.obs}>{r.obs}</span>}
+                          </TableCell>
+                          <TableCell>
+                            <StatusPill tone={SITUACAO[st].tone}>{SITUACAO[st].label}</StatusPill>
+                            {r.realizadoEm && <span className="block text-xs text-muted-foreground">em {dateBR(r.realizadoEm)}</span>}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            {acoes(r)}
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+              <ListaMovel>
                 {lista.map((r) => {
                   const st = situacao(r, hoje)
                   const p = pac(r.pacienteId)
                   const pr = prest(r.prestadorId)
-                  const fone = p?.celular || p?.telefone
                   return (
-                    <TableRow key={r.id}>
-                      <TableCell className="text-[12px] whitespace-nowrap">
-                        {pr ? (
-                          <span className="flex items-center gap-1.5">
-                            <span className="size-2.5 rounded-full" style={{ background: pr.cor }} />
-                            {pr.apelido || pr.nome}
+                    <ItemMovel
+                      key={r.id}
+                      titulo={nomeCurto(r.pacienteId)}
+                      onAbrir={p && (() => navigate("/app/pacientes/" + p.id))}
+                      detalhe={
+                        <>
+                          {[r.motivo, pr && (pr.apelido || pr.nome)].filter(Boolean).join(" · ")}
+                          {r.obs && <span className="block">{r.obs}</span>}
+                          <span className={cn("block", st === "atrasado" && "font-medium text-destructive")}>
+                            {r.realizadoEm ? `Realizado em ${dateBR(r.realizadoEm)}` : `Previsto para ${dateBR(r.previsao)}`}
                           </span>
-                        ) : (
-                          <span className="text-muted-foreground">—</span>
-                        )}
-                      </TableCell>
-                      <TableCell className="max-w-[220px]">
-                        <button
-                          type="button"
-                          className="block max-w-full truncate text-left font-bold hover:text-primary hover:underline"
-                          onClick={() => p && navigate("/app/pacientes/" + p.id)}
-                        >
-                          {p?.nome ?? "Paciente removido"}
-                        </button>
-                        {fone && <span className="block text-[11px] text-muted-foreground">{fone}</span>}
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap">
-                        <span className={cn("block font-bold", st === "atrasado" && "text-destructive")}>{mesAno(r.previsao)}</span>
-                        <span className="block text-[11px] text-muted-foreground">{dateBR(r.previsao)}</span>
-                      </TableCell>
-                      <TableCell className="max-w-[220px] text-[12px]">
-                        <span className="block truncate" title={r.motivo}>{r.motivo || <span className="text-muted-foreground">—</span>}</span>
-                        {r.obs && <span className="block truncate text-[11px] text-muted-foreground" title={r.obs}>{r.obs}</span>}
-                      </TableCell>
-                      <TableCell>
-                        <StatusPill tone={SITUACAO[st].tone}>{SITUACAO[st].label}</StatusPill>
-                        {r.realizadoEm && <span className="block text-[11px] text-muted-foreground">em {dateBR(r.realizadoEm)}</span>}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex justify-end gap-1">
-                          {r.realizadoEm ? (
-                            <Button variant="ghost" size="icon-sm" title="Desfazer realizado" aria-label="Desfazer realizado" onClick={() => marcar(r, false)}>
-                              <Undo2 />
-                            </Button>
-                          ) : (
-                            <>
-                              <Button variant="outline" size="sm" onClick={() => marcar(r, true)} title="Marcar realizado">
-                                <CircleCheck /> <span className="hidden lg:inline">Marcar realizado</span>
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="icon-sm"
-                                title="Agendar"
-                                aria-label="Agendar"
-                                onClick={() => navigate("/app/agenda?paciente=" + encodeURIComponent(r.pacienteId))}
-                              >
-                                <CalendarPlus />
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="icon-sm"
-                                title={waNumero(p) ? "Lembrar por WhatsApp" : "Paciente sem celular"}
-                                aria-label="WhatsApp"
-                                disabled={!waNumero(p)}
-                                className="text-success hover:text-success"
-                                onClick={() => whatsapp(r)}
-                              >
-                                <MessageCircle />
-                              </Button>
-                            </>
-                          )}
-                          <Button variant="ghost" size="icon-sm" title="Editar" aria-label="Editar" onClick={() => setEdit({ ...r })}>
-                            <Pencil />
-                          </Button>
-                          <ConfirmDelete
-                            what={`o retorno de ${p?.nome ?? "paciente"} previsto para ${dateBR(r.previsao)}`}
-                            onConfirm={() => {
-                              remove("retornos", r.id)
-                              toast.success("Retorno excluído.")
-                            }}
-                          />
-                        </div>
-                      </TableCell>
-                    </TableRow>
+                        </>
+                      }
+                      status={<StatusPill tone={SITUACAO[st].tone}>{SITUACAO[st].label}</StatusPill>}
+                      acoes={acoes(r)}
+                    />
                   )
                 })}
-              </TableBody>
-            </Table>
+              </ListaMovel>
+            </>
           )}
         </div>
       </div>
@@ -363,22 +399,22 @@ function RetornoDialog({ item, onClose }: { item: Retorno | null; onClose: () =>
                 <PrestadorSelect id="rd-prest" value={f.prestadorId ?? ""} onChange={(v) => set("prestadorId", v || undefined)} />
               </Field>
               <Field label="Previsão *" htmlFor="rd-prev">
-                <Input id="rd-prev" type="date" value={f.previsao} onChange={(e) => set("previsao", e.target.value)} className="h-8 text-[13px]" />
+                <Input id="rd-prev" type="date" value={f.previsao} onChange={(e) => set("previsao", e.target.value)} />
               </Field>
               <Field label="Motivo" htmlFor="rd-mot" className="sm:col-span-2">
                 {motivoOpts.length ? (
                   <SimpleSelect id="rd-mot" value={f.motivo ?? ""} onChange={(v) => set("motivo", v || undefined)} options={motivoOpts} placeholder="Selecione o motivo" />
                 ) : (
                   <>
-                    <Input id="rd-mot" value={f.motivo ?? ""} onChange={(e) => set("motivo", e.target.value)} placeholder="Ex.: Revisão semestral" className="h-8 text-[13px]" />
-                    <span className="text-[11px] text-muted-foreground">Dica: cadastre motivos em Tabelas auxiliares → Motivos de retorno.</span>
+                    <Input id="rd-mot" value={f.motivo ?? ""} onChange={(e) => set("motivo", e.target.value)} placeholder="Ex.: Revisão semestral" />
+                    <span className="text-xs text-muted-foreground">Dica: cadastre motivos em Tabelas auxiliares → Motivos de retorno.</span>
                   </>
                 )}
               </Field>
               <Field label="Observações" htmlFor="rd-obs" className="sm:col-span-2">
-                <Textarea id="rd-obs" value={f.obs ?? ""} onChange={(e) => set("obs", e.target.value)} rows={2} className="text-[13px]" />
+                <Textarea id="rd-obs" value={f.obs ?? ""} onChange={(e) => set("obs", e.target.value)} rows={2} className="text-sm" />
               </Field>
-              <label className="flex items-center gap-2 text-[13px] sm:col-span-2">
+              <label className="flex items-center gap-2 text-sm sm:col-span-2">
                 <Checkbox
                   checked={realizado}
                   onCheckedChange={(c) => {
@@ -390,11 +426,11 @@ function RetornoDialog({ item, onClose }: { item: Retorno | null; onClose: () =>
               </label>
               {realizado && (
                 <Field label="Realizado em" htmlFor="rd-real">
-                  <Input id="rd-real" type="date" value={f.realizadoEm ?? ""} onChange={(e) => set("realizadoEm", e.target.value)} className="h-8 text-[13px]" />
+                  <Input id="rd-real" type="date" value={f.realizadoEm ?? ""} onChange={(e) => set("realizadoEm", e.target.value)} />
                 </Field>
               )}
             </div>
-            {erro && <p className="text-[12px] text-destructive">{erro}</p>}
+            {erro && <p className="text-sm text-destructive">{erro}</p>}
             <DialogFooter>
               <DialogClose render={<Button type="button" variant="outline">Cancelar</Button>} />
               <Button type="submit">Salvar</Button>

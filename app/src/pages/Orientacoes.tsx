@@ -1,4 +1,5 @@
 import * as React from "react"
+import { nomeSaudacao } from "@/pages/paciente/util"
 import { toast } from "sonner"
 import { BookOpenText, MessageCircle, Pencil, Plus, Printer, Sparkles, Video } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -145,14 +146,14 @@ export default function Orientacoes() {
   return (
     <div>
       <PageHeader title="Orientação ao paciente" subtitle="Instruções de cuidados por especialidade" icon={<BookOpenText />}>
-        <Button size="sm" onClick={() => setEdit({ id: uid(), especialidade: tab, titulo: "", texto: "" })}>
+        <Button onClick={() => setEdit({ id: uid(), especialidade: tab, titulo: "", texto: "" })}>
           <Plus /> Nova orientação
         </Button>
       </PageHeader>
 
-      <div className="flex flex-col gap-3 p-4">
+      <div className="flex flex-col gap-4 page-body">
         {db.orientacoes.length === 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[3px] border border-primary/40 bg-primary/5 px-3 py-2 text-[13px]">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-primary/40 bg-primary/5 px-3 py-2 text-sm">
             <span>Nenhuma orientação cadastrada. Comece com alguns textos prontos e adapte-os depois.</span>
             <Button size="sm" variant="outline" onClick={carregarSugeridas}>
               <Sparkles /> Carregar orientações sugeridas
@@ -166,9 +167,9 @@ export default function Orientacoes() {
               {abas.map((e) => {
                 const n = db.orientacoes.filter((o) => o.especialidade === e).length
                 return (
-                  <TabsTrigger key={e} value={e} className="px-3 text-[12px]">
+                  <TabsTrigger key={e} value={e} className="px-3">
                     {e}
-                    {n > 0 && <span className="rounded-full bg-muted px-1.5 text-[10px] text-muted-foreground">{n}</span>}
+                    {n > 0 && <span className="rounded-full bg-muted px-1.5 text-xs text-muted-foreground">{n}</span>}
                   </TabsTrigger>
                 )
               })}
@@ -179,7 +180,7 @@ export default function Orientacoes() {
             return (
               <TabsContent key={e} value={e} className="pt-3">
                 {lista.length === 0 ? (
-                  <div className="rounded-[3px] border bg-background">
+                  <div className="overflow-hidden rounded-xl border bg-card">
                     <EmptyState text={`Nenhuma orientação de ${e} cadastrada.`}>
                       <Button size="sm" variant="outline" onClick={() => setEdit({ id: uid(), especialidade: e, titulo: "", texto: "" })}>
                         <Plus /> Nova orientação
@@ -189,18 +190,18 @@ export default function Orientacoes() {
                 ) : (
                   <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                     {lista.map((o) => (
-                      <Card key={o.id} className="flex min-w-0 flex-col rounded-[3px]">
+                      <Card key={o.id} className="flex min-w-0 flex-col">
                         <CardHeader>
-                          <CardTitle className="text-[14px] font-bold break-words">{o.titulo}</CardTitle>
+                          <CardTitle className="text-sm font-semibold break-words">{o.titulo}</CardTitle>
                         </CardHeader>
                         <CardContent className="flex-1">
-                          <p className="line-clamp-[10] text-[13px] break-words whitespace-pre-wrap text-foreground">{o.texto}</p>
+                          <p className="line-clamp-[10] text-sm break-words whitespace-pre-wrap text-foreground">{o.texto}</p>
                           {videoValido(o.videoUrl) && (
                             <a
                               href={o.videoUrl!.trim()}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="mt-2 inline-flex max-w-full items-center gap-1 text-[12px] text-link hover:underline"
+                              className="mt-2 inline-flex max-w-full items-center gap-1 text-sm text-link hover:underline"
                             >
                               <Video className="size-3.5 shrink-0" /> <span className="truncate">Assistir vídeo</span>
                             </a>
@@ -282,7 +283,7 @@ function OrientacaoDialog({ item, abas, onClose }: { item: Orientacao | null; ab
 
   return (
     <Dialog open={!!item} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-lg">
+      <DialogContent className="sm:max-w-lg">
         {f && (
           <form onSubmit={salvar} className="grid gap-4">
             <DialogHeader>
@@ -293,10 +294,10 @@ function OrientacaoDialog({ item, abas, onClose }: { item: Orientacao | null; ab
                 <SimpleSelect id="or-esp" value={f.especialidade} onChange={(v) => set("especialidade", v)} options={abas.map((a) => ({ value: a, label: a }))} />
               </Field>
               <Field label="Título *" htmlFor="or-tit">
-                <Input id="or-tit" value={f.titulo} onChange={(e) => set("titulo", e.target.value)} className="h-8 text-[13px]" />
+                <Input id="or-tit" value={f.titulo} onChange={(e) => set("titulo", e.target.value)} />
               </Field>
               <Field label="Texto *" htmlFor="or-txt">
-                <Textarea id="or-txt" value={f.texto} onChange={(e) => set("texto", e.target.value)} rows={10} className="text-[13px]" />
+                <Textarea id="or-txt" value={f.texto} onChange={(e) => set("texto", e.target.value)} rows={10} className="text-sm" />
               </Field>
               <Field label="Link do vídeo (opcional)" htmlFor="or-vid">
                 <Input
@@ -305,11 +306,11 @@ function OrientacaoDialog({ item, abas, onClose }: { item: Orientacao | null; ab
                   value={f.videoUrl ?? ""}
                   onChange={(e) => set("videoUrl", e.target.value)}
                   placeholder="https://"
-                  className="h-8 text-[13px]"
+                 
                 />
               </Field>
             </div>
-            {erro && <p className="text-[12px] text-destructive">{erro}</p>}
+            {erro && <p className="text-sm text-destructive">{erro}</p>}
             <DialogFooter>
               <DialogClose render={<Button type="button" variant="outline">Cancelar</Button>} />
               <Button type="submit">Salvar</Button>
@@ -332,7 +333,7 @@ function EnviarDialog({ item, onClose }: { item: Orientacao | null; onClose: () 
   const paciente = db.pacientes.find((p) => p.id === pacienteId)
   const numero = waNumero(paciente)
   const texto = item
-    ? `Olá, ${paciente ? paciente.nome.split(" ")[0] : ""}! Seguem as orientações da ${db.conta.nomeClinica || "clínica"}:\n\n*${item.titulo}*\n\n${item.texto}${
+    ? `Olá, ${paciente ? nomeSaudacao(paciente) : ""}! Seguem as orientações da ${db.conta.nomeClinica || "clínica"}:\n\n*${item.titulo}*\n\n${item.texto}${
         videoValido(item.videoUrl) ? `\n\nVídeo: ${item.videoUrl!.trim()}` : ""
       }\n\nQualquer dúvida, estamos à disposição.`
     : ""
@@ -358,7 +359,7 @@ function EnviarDialog({ item, onClose }: { item: Orientacao | null; onClose: () 
 
   return (
     <Dialog open={!!item} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-lg">
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Enviar por WhatsApp</DialogTitle>
           <DialogDescription>{item?.titulo}</DialogDescription>
@@ -367,9 +368,9 @@ function EnviarDialog({ item, onClose }: { item: Orientacao | null; onClose: () 
           <Field label="Paciente *" htmlFor="env-pac">
             <PacienteSelect id="env-pac" value={pacienteId} onChange={setPacienteId} />
           </Field>
-          {paciente && !numero && <p className="text-[12px] text-destructive">Este paciente não tem celular cadastrado.</p>}
-          {paciente && numero && <p className="text-[12px] text-muted-foreground">Será enviado para +{numero}.</p>}
-          <div className="max-h-56 overflow-y-auto rounded-[3px] border bg-muted/40 p-2 text-[12px] break-words whitespace-pre-wrap">{texto}</div>
+          {paciente && !numero && <p className="text-sm text-destructive">Este paciente não tem celular cadastrado.</p>}
+          {paciente && numero && <p className="text-sm text-muted-foreground">Será enviado para +{numero}.</p>}
+          <div className="max-h-56 overflow-y-auto rounded-lg border bg-muted/40 p-2 text-sm break-words whitespace-pre-wrap">{texto}</div>
         </div>
         <DialogFooter>
           <DialogClose render={<Button variant="outline">Cancelar</Button>} />

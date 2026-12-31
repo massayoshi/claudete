@@ -9,20 +9,38 @@ import {
   HandCoins,
   History,
   Mail,
+  MoreVertical,
   Pencil,
   Phone,
   Stethoscope,
+  Trash2,
   UserRound,
   UserX,
 } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { ConfirmDelete, EmptyState, PageHeader, StatTile, StatusPill } from "@/components/common"
+import {
+  AlertaSaude,
+  ConfirmDeleteDialog,
+  EmptyState,
+  ItemMovel,
+  ListaMovel,
+  PageHeader,
+  StatTile,
+  StatusPill,
+} from "@/components/common"
 import { STATUS_AGENDA } from "@/lib/agenda"
-import { todayISO, updateDB, useDB, type Agendamento, type Paciente } from "@/lib/db"
+import { type ContaReceber, todayISO, updateDB, useDB, type Agendamento, type Paciente } from "@/lib/db"
 import { age, dateBR, money, weekdayBR } from "@/lib/format"
 import { appSegments, navigate, usePath, useQuery } from "@/lib/router"
 import { cn } from "@/lib/utils"
@@ -42,6 +60,7 @@ export default function PacienteDetalhe() {
   const paciente = db.pacientes.find((p) => p.id === id)
   const [tab, setTab] = React.useState<Tab>(TABS.includes(tabQuery as Tab) ? (tabQuery as Tab) : "dados")
   const [editOpen, setEditOpen] = React.useState(false)
+  const [excluirOpen, setExcluirOpen] = React.useState(false)
 
   if (!paciente) {
     return (
@@ -104,51 +123,65 @@ export default function PacienteDetalhe() {
         <Button variant="outline" size="sm" onClick={() => navigate("/app/tratamentos?paciente=" + paciente.id)}>
           <ClipboardCheck /> Tratamentos
         </Button>
-        <Button variant="outline" size="sm" onClick={() => navigate("/app/retornos?paciente=" + paciente.id)}>
-          <CalendarClock /> Retornos
-        </Button>
-        <Button variant="outline" size="sm" onClick={() => navigate("/app/timeline?paciente=" + paciente.id)}>
-          <History /> Timeline
-        </Button>
         <Button size="sm" onClick={() => navigate("/app/agenda?paciente=" + paciente.id)}>
           <CalendarPlus /> Agendar
         </Button>
-        <ConfirmDelete
-          size="sm"
-          what={`o paciente ${paciente.nome} (anamneses, ficha clínica e evoluções também serão excluídas; lançamentos financeiros são mantidos)`}
-          onConfirm={() => excluir(paciente)}
-        />
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={
+              <Button variant="ghost" size="icon-sm" aria-label="Mais ações" title="Mais ações">
+                <MoreVertical />
+              </Button>
+            }
+          />
+          <DropdownMenuContent align="end" className="w-52">
+            <DropdownMenuItem onClick={() => navigate("/app/retornos?paciente=" + paciente.id)}>
+              <CalendarClock /> Retornos
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => navigate("/app/timeline?paciente=" + paciente.id)}>
+              <History /> Timeline
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem variant="destructive" onClick={() => setExcluirOpen(true)}>
+              <Trash2 /> Excluir paciente
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </PageHeader>
+      <ConfirmDeleteDialog
+        open={excluirOpen}
+        onOpenChange={setExcluirOpen}
+        what={`o paciente ${paciente.nome} (anamneses, ficha clínica e evoluções também serão excluídas; lançamentos financeiros são mantidos)`}
+        onConfirm={() => excluir(paciente)}
+      />
 
       {alertas.length > 0 && (
-        <div className="mx-4 mt-4 flex flex-wrap items-center gap-2 rounded-[3px] border border-destructive/40 bg-destructive/5 px-3 py-2 text-[12px]">
-          <span className="flex items-center gap-1 font-bold text-destructive">
+        <div className="mx-4 mb-4 flex flex-wrap md:mx-8 items-center gap-2 rounded-xl border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm">
+          <span className="flex items-center gap-1 font-semibold text-destructive">
             <AlertTriangle className="size-4" /> Alertas da anamnese:
           </span>
           {alertas.map((a) => (
-            <StatusPill key={a.label} tone="bad">
-              {a.label}
-            </StatusPill>
+            <AlertaSaude key={a.label}>{a.label}</AlertaSaude>
           ))}
         </div>
       )}
 
-      <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)} className="gap-0 p-4">
+      <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)} className="gap-4 page-body">
         <div className="-mx-4 overflow-x-auto px-4 pb-1">
           <TabsList>
-            <TabsTrigger value="dados" className="px-3 text-[12px]">
+            <TabsTrigger value="dados" className="px-3">
               <UserRound /> Dados
             </TabsTrigger>
-            <TabsTrigger value="anamnese" className="px-3 text-[12px]">
+            <TabsTrigger value="anamnese" className="px-3">
               <ClipboardList /> Anamnese
             </TabsTrigger>
-            <TabsTrigger value="ficha" className="px-3 text-[12px]">
+            <TabsTrigger value="ficha" className="px-3">
               <Stethoscope /> Ficha clínica
             </TabsTrigger>
-            <TabsTrigger value="agendamentos" className="px-3 text-[12px]">
+            <TabsTrigger value="agendamentos" className="px-3">
               <CalendarPlus /> Agendamentos
             </TabsTrigger>
-            <TabsTrigger value="financeiro" className="px-3 text-[12px]">
+            <TabsTrigger value="financeiro" className="px-3">
               <HandCoins /> Financeiro
             </TabsTrigger>
           </TabsList>
@@ -178,8 +211,8 @@ export default function PacienteDetalhe() {
 function Info({ label, children, className }: { label: string; children?: React.ReactNode; className?: string }) {
   return (
     <div className={cn("min-w-0", className)}>
-      <dt className="text-[11px] font-bold text-label">{label}</dt>
-      <dd className="text-[13px] break-words text-foreground">{children || <span className="text-muted-foreground">—</span>}</dd>
+      <dt className="text-xs font-semibold text-label">{label}</dt>
+      <dd className="text-sm break-words text-foreground">{children || <span className="text-muted-foreground">—</span>}</dd>
     </div>
   )
 }
@@ -191,9 +224,9 @@ function DadosTab({ paciente: p, onEdit }: { paciente: Paciente; onEdit: () => v
   const cpfInvalido = !!p.cpf && !cpfValido(p.cpf)
   return (
     <div className="grid gap-3 lg:grid-cols-3">
-      <Card className="rounded-[3px] lg:col-span-2">
+      <Card className=" lg:col-span-2">
         <CardHeader className="flex flex-row items-center justify-between">
-          <CardTitle className="text-[13px] font-bold">Dados cadastrais</CardTitle>
+          <CardTitle className="text-sm font-semibold">Dados cadastrais</CardTitle>
           <Button variant="outline" size="sm" onClick={onEdit}>
             <Pencil /> Editar
           </Button>
@@ -201,6 +234,7 @@ function DadosTab({ paciente: p, onEdit }: { paciente: Paciente; onEdit: () => v
         <CardContent>
           <dl className="grid gap-x-4 gap-y-3 sm:grid-cols-2 xl:grid-cols-3">
             <Info label="Nome" className="sm:col-span-2 xl:col-span-3">{p.nome}</Info>
+            {p.nomePreferido && <Info label="Prefere ser chamado" className="sm:col-span-2 xl:col-span-3">{p.nomePreferido}</Info>}
             <Info label="Nascimento">{p.nascimento ? `${dateBR(p.nascimento)}${idade != null ? ` (${idade} anos)` : ""}` : ""}</Info>
             <Info label="Sexo">{p.sexo === "F" ? "Feminino" : p.sexo === "M" ? "Masculino" : ""}</Info>
             <Info label="CPF">
@@ -208,7 +242,7 @@ function DadosTab({ paciente: p, onEdit }: { paciente: Paciente; onEdit: () => v
                 <span className="flex items-center gap-1">
                   {p.cpf}
                   {cpfInvalido && (
-                    <span className="flex items-center gap-0.5 text-[11px] text-destructive">
+                    <span className="flex items-center gap-0.5 text-xs text-destructive">
                       <AlertTriangle className="size-3" /> inválido
                     </span>
                   )}
@@ -235,15 +269,15 @@ function DadosTab({ paciente: p, onEdit }: { paciente: Paciente; onEdit: () => v
           </dl>
         </CardContent>
       </Card>
-      <Card className="h-fit rounded-[3px]">
+      <Card className="h-fit">
         <CardHeader>
-          <CardTitle className="text-[13px] font-bold">Resumo</CardTitle>
+          <CardTitle className="text-sm font-semibold">Resumo</CardTitle>
         </CardHeader>
         <CardContent>
           <dl className="grid gap-3">
             <Info label="Próximo agendamento">
               {proximo && (
-                <span className="font-bold text-primary">
+                <span className="font-semibold text-primary">
                   {dateBR(proximo.data)} às {proximo.hora} ({weekdayBR(proximo.data, "short")})
                 </span>
               )}
@@ -296,14 +330,14 @@ function ListaAgendamentos({
 }) {
   const db = useDB()
   return (
-    <Card className="h-fit rounded-[3px]">
+    <Card className="h-fit">
       <CardHeader className="flex flex-row items-center justify-between gap-2">
-        <CardTitle className="text-[13px] font-bold">{titulo}</CardTitle>
+        <CardTitle className="text-sm font-semibold">{titulo}</CardTitle>
         {children}
       </CardHeader>
       <CardContent className="px-0">
         {lista.length === 0 ? (
-          <p className="px-4 text-[12px] text-muted-foreground">{vazio}</p>
+          <p className="px-4 text-sm text-muted-foreground">{vazio}</p>
         ) : (
           <ul className="divide-y border-y">
             {lista.map((a) => {
@@ -317,15 +351,15 @@ function ListaAgendamentos({
                     className="flex w-full items-center gap-3 px-4 py-2 text-left hover:bg-muted"
                   >
                     <span className="w-24 shrink-0">
-                      <span className="block text-[13px] font-bold text-foreground">{dateBR(a.data)}</span>
-                      <span className="block text-[11px] text-muted-foreground">
+                      <span className="block text-sm font-semibold text-foreground">{dateBR(a.data)}</span>
+                      <span className="block text-xs text-muted-foreground">
                         {weekdayBR(a.data, "short")} · {a.hora}
                       </span>
                     </span>
                     <span className="h-7 w-1 shrink-0 rounded-full" style={{ background: pr?.cor ?? "#ccc" }} />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[13px]">{pr?.apelido || pr?.nome || "—"}</span>
-                      {a.observacao && <span className="block truncate text-[11px] text-muted-foreground">{a.observacao}</span>}
+                      <span className="block text-sm wrap-anywhere">{pr?.apelido || pr?.nome || "—"}</span>
+                      {a.observacao && <span className="block text-xs wrap-anywhere text-muted-foreground">{a.observacao}</span>}
                     </span>
                     <StatusPill tone={st.tone}>{st.label}</StatusPill>
                   </button>
@@ -350,16 +384,27 @@ function FinanceiroTab({ pacienteId }: { pacienteId: string }) {
   const pagas = contas.filter((c) => c.pagoEm)
   const soma = (l: typeof contas) => l.reduce((s, c) => s + c.valor, 0)
 
+  const situacao = (c: ContaReceber) => {
+    const vencida = !c.pagoEm && c.vencimento < hoje
+    return c.pagoEm ? (
+      <StatusPill tone="ok">Pago</StatusPill>
+    ) : vencida ? (
+      <StatusPill tone="bad">Vencido</StatusPill>
+    ) : (
+      <StatusPill tone="warn">Em aberto</StatusPill>
+    )
+  }
+
   return (
     <div className="flex flex-col gap-3">
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 max-sm:[&>:last-child:nth-child(odd)]:col-span-2">
         <StatTile label={`Em aberto (${abertas.length})`} value={money(soma(abertas))} tone="warn" />
         <StatTile label={`Vencido (${vencidas.length})`} value={money(soma(vencidas))} tone={vencidas.length ? "bad" : "ok"} />
         <StatTile label={`Pago (${pagas.length})`} value={money(soma(pagas))} tone="ok" />
       </div>
-      <Card className="rounded-[3px]">
+      <Card>
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
-          <CardTitle className="text-[13px] font-bold">Contas a receber do paciente</CardTitle>
+          <CardTitle className="text-sm font-semibold">Contas a receber do paciente</CardTitle>
           <Button variant="outline" size="sm" onClick={() => navigate("/app/receber")}>
             <HandCoins /> Abrir contas a receber
           </Button>
@@ -367,46 +412,53 @@ function FinanceiroTab({ pacienteId }: { pacienteId: string }) {
         <CardContent className="px-0">
           {contas.length === 0 ? (
             <EmptyState text="Nenhum lançamento financeiro para este paciente.">
-              <p className="max-w-sm text-[12px]">
+              <p className="max-w-sm text-sm">
                 Gere contas a partir do plano de tratamento na aba Ficha clínica.
               </p>
             </EmptyState>
           ) : (
-            <Table className="text-[12px]">
-              <TableHeader>
-                <TableRow className="hover:bg-transparent">
-                  <TableHead className="pl-4 font-bold text-label">Descrição</TableHead>
-                  <TableHead className="font-bold text-label">Vencimento</TableHead>
-                  <TableHead className="text-right font-bold text-label">Valor</TableHead>
-                  <TableHead className="font-bold text-label">Situação</TableHead>
-                  <TableHead className="pr-4 font-bold text-label">Pagamento</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {contas.map((c) => {
-                  const vencida = !c.pagoEm && c.vencimento < hoje
-                  return (
-                    <TableRow key={c.id}>
-                      <TableCell className="max-w-[280px] truncate pl-4">{c.descricao}</TableCell>
-                      <TableCell className={cn(vencida && "font-bold text-destructive")}>{dateBR(c.vencimento)}</TableCell>
-                      <TableCell className="text-right font-bold">{money(c.valor)}</TableCell>
-                      <TableCell>
-                        {c.pagoEm ? (
-                          <StatusPill tone="ok">Pago</StatusPill>
-                        ) : vencida ? (
-                          <StatusPill tone="bad">Vencido</StatusPill>
-                        ) : (
-                          <StatusPill tone="warn">Em aberto</StatusPill>
-                        )}
-                      </TableCell>
-                      <TableCell className="pr-4 text-muted-foreground">
-                        {c.pagoEm ? `${dateBR(c.pagoEm)}${c.formaPagamento ? ` · ${c.formaPagamento}` : ""}` : "—"}
-                      </TableCell>
+            <>
+              <div className="hidden lg:block">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="hover:bg-transparent">
+                      <TableHead className="pl-4">Descrição</TableHead>
+                      <TableHead>Vencimento</TableHead>
+                      <TableHead className="text-right">Valor</TableHead>
+                      <TableHead>Situação</TableHead>
+                      <TableHead className="pr-4">Pagamento</TableHead>
                     </TableRow>
-                  )
-                })}
-              </TableBody>
-            </Table>
+                  </TableHeader>
+                  <TableBody>
+                    {contas.map((c) => {
+                      const vencida = !c.pagoEm && c.vencimento < hoje
+                      return (
+                        <TableRow key={c.id}>
+                          <TableCell className="max-w-[280px] truncate pl-4" title={c.descricao}>{c.descricao}</TableCell>
+                          <TableCell className={cn(vencida && "font-semibold text-destructive")}>{dateBR(c.vencimento)}</TableCell>
+                          <TableCell className="text-right font-semibold">{money(c.valor)}</TableCell>
+                          <TableCell>{situacao(c)}</TableCell>
+                          <TableCell className="pr-4 text-muted-foreground">
+                            {c.pagoEm ? `${dateBR(c.pagoEm)}${c.formaPagamento ? ` · ${c.formaPagamento}` : ""}` : "—"}
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+              <ListaMovel>
+                {contas.map((c) => (
+                  <ItemMovel
+                    key={c.id}
+                    titulo={c.descricao}
+                    detalhe={c.pagoEm ? `Pago em ${dateBR(c.pagoEm)}${c.formaPagamento ? ` · ${c.formaPagamento}` : ""}` : `Vence em ${dateBR(c.vencimento)}`}
+                    valor={money(c.valor)}
+                    status={situacao(c)}
+                  />
+                ))}
+              </ListaMovel>
+            </>
           )}
         </CardContent>
       </Card>

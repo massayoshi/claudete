@@ -1,9 +1,8 @@
 import * as React from "react"
 import { toast } from "sonner"
-import { Check, MessageSquareText } from "lucide-react"
+import { Check } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
   Dialog,
@@ -13,28 +12,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { Carousel, CarouselContent, CarouselItem, type CarouselApi } from "@/components/ui/carousel"
 import { Field } from "@/components/common"
 import { Logo, APP_NAME } from "@/components/Logo"
 import { getRemembered, login, register, resetPassword } from "@/lib/auth"
 import { DEMO_LOGIN, DEMO_SENHA, getDB } from "@/lib/db"
+import { STATUS_AGENDA } from "@/lib/agenda"
 import { navigate } from "@/lib/router"
-import { cn } from "@/lib/utils"
-
-/** Field label exactly like the original: 12px bold grey in a 29px row. */
-function LoginLabel({ htmlFor, children }: { htmlFor: string; children: React.ReactNode }) {
-  return (
-    <Label htmlFor={htmlFor} className="flex h-[29px] items-start pt-[5px] text-[12px] leading-[14px] font-bold text-label">
-      {children}
-    </Label>
-  )
-}
-
-const loginInput =
-  "h-[40px] rounded-none border-[#e3e3e3] bg-white px-[15px] text-[11px] text-[#404040] shadow-none md:text-[11px] focus-visible:ring-2"
-
-const brandButton =
-  "h-[42px] w-full rounded-none bg-brand text-[13px] font-bold text-white hover:bg-[#1c9699]"
 
 export default function Login() {
   const remembered = React.useMemo(() => getRemembered(), [])
@@ -47,7 +30,6 @@ export default function Login() {
   const [cadastroOpen, setCadastroOpen] = React.useState(false)
   const [esqueciOpen, setEsqueciOpen] = React.useState(false)
   const [ajudaOpen, setAjudaOpen] = React.useState(false)
-  const [ajudaVisivel, setAjudaVisivel] = React.useState(true)
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -64,103 +46,75 @@ export default function Login() {
   }
 
   return (
-    <div className="min-h-screen w-full overflow-x-hidden bg-white">
-      <div
-        className={cn(
-          "mt-[10vw] flex h-[492px] w-[811px] border border-[#e3e3e3] min-[811px]:mx-auto",
-          "max-[480px]:mx-auto max-[480px]:mt-[98px] max-[480px]:h-auto max-[480px]:w-[345px] max-[480px]:min-h-[492px]",
-        )}
-      >
-        {/* Left: sign-in form */}
-        <div className="w-[345px] shrink-0 bg-panel pt-[42px] pl-[46px] max-[480px]:w-full">
-          <form onSubmit={onSubmit} className="w-[253px]" noValidate>
-            <div className="mb-[9px] flex h-[71px] items-center justify-center">
-              <Logo className="text-[30px]" />
-            </div>
+    <div className="grid min-h-dvh bg-background lg:grid-cols-[minmax(440px,1fr)_minmax(0,1.25fr)]">
+      <div className="flex flex-col px-6 pt-8 pb-6 sm:px-12">
+        <Logo className="self-start text-2xl" />
 
-            <LoginLabel htmlFor="login">Login:</LoginLabel>
-            <Input
-              id="login"
-              type="email"
-              autoComplete="username"
-              value={loginStr}
-              onChange={(e) => setLogin(e.target.value)}
-              className={loginInput}
-              aria-invalid={!!erro || undefined}
-            />
+        <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-12">
+          <h1 className="text-3xl font-semibold tracking-tight">Entrar na clínica</h1>
+          <p className="mt-2 text-muted-foreground">
+            {firstVisit ? "O acesso de demonstração já está preenchido." : "Use o e-mail cadastrado pela sua clínica."}
+          </p>
 
-            <div className="mt-[7px]">
-              <LoginLabel htmlFor="senha">Senha:</LoginLabel>
+          <form onSubmit={onSubmit} className="mt-8 flex flex-col gap-5" noValidate>
+            <Field label="E-mail" htmlFor="login">
+              <Input
+                id="login"
+                type="email"
+                autoComplete="username"
+                value={loginStr}
+                onChange={(e) => setLogin(e.target.value)}
+                className="h-11"
+                aria-invalid={!!erro || undefined}
+              />
+            </Field>
+            <Field label="Senha" htmlFor="senha">
               <Input
                 id="senha"
                 type="password"
                 autoComplete="current-password"
                 value={senha}
                 onChange={(e) => setSenha(e.target.value)}
-                className={loginInput}
+                className="h-11"
                 aria-invalid={!!erro || undefined}
+                aria-describedby={erro ? "login-erro" : undefined}
               />
-            </div>
-
-            <label className="mt-[10px] flex h-[22px] cursor-pointer items-center gap-[4px] text-[11px] text-black">
-              <Checkbox
-                checked={lembrar}
-                onCheckedChange={(v) => setLembrar(!!v)}
-                className="size-[13px] rounded-[2px] border-[#7d8ea8] bg-white data-checked:border-[#4a6da7] data-checked:bg-white data-checked:text-[#2a4d8f]"
-              />
-              Lembrar login e senha
-            </label>
-
-            <Button type="submit" disabled={busy} className={cn(brandButton, "mt-[11px]")}>
-              {busy ? "Entrando…" : `Efetuar login no ${APP_NAME}`}
-            </Button>
-            <Button type="button" onClick={() => setCadastroOpen(true)} className={cn(brandButton, "mt-[15px]")}>
-              Desejo me cadastrar
-            </Button>
-            <button
-              type="button"
-              onClick={() => setEsqueciOpen(true)}
-              className="mt-[8px] block h-[16px] text-[11px] text-link hover:underline"
-            >
-              Esqueci minha senha
-            </button>
+            </Field>
             {erro && (
-              <p role="alert" className="mt-2 text-[11px] font-bold text-destructive">
+              <p id="login-erro" role="alert" className="-mt-2 text-sm text-destructive">
                 {erro}
               </p>
             )}
-            {firstVisit && !erro && (
-              <p className="mt-2 text-[11px] text-label max-[480px]:mb-6">Acesso de demonstração já preenchido.</p>
-            )}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="flex cursor-pointer items-center gap-2 text-sm">
+                <Checkbox checked={lembrar} onCheckedChange={(v) => setLembrar(!!v)} />
+                Continuar conectado
+              </label>
+              <button type="button" onClick={() => setEsqueciOpen(true)} className="rounded-sm text-sm font-medium text-link hover:underline">
+                Esqueci minha senha
+              </button>
+            </div>
+            <Button type="submit" size="lg" disabled={busy} className="w-full">
+              {busy ? "Entrando…" : "Entrar"}
+            </Button>
           </form>
-        </div>
 
-        {/* Right: rotating banner */}
-        <div className="h-[490px] w-[464px] shrink-0 max-[480px]:hidden">
-          <Banner />
-        </div>
+          <Button type="button" variant="outline" size="lg" onClick={() => setCadastroOpen(true)} className="mt-3 w-full">
+            Cadastrar clínica
+          </Button>
+        </main>
+
+        <button type="button" onClick={() => setAjudaOpen(true)} className="self-start rounded-sm text-sm text-muted-foreground hover:text-foreground">
+          Precisa de ajuda?
+        </button>
       </div>
 
-      {ajudaVisivel && (
-        <div className="fixed right-[20px] bottom-[20px] size-[60px]">
-          <button
-            type="button"
-            onClick={() => setAjudaOpen(true)}
-            aria-label="Ajuda"
-            className="flex size-full items-center justify-center rounded-[3px] bg-brand text-white shadow-md hover:bg-[#1c9699]"
-          >
-            <MessageSquareText className="size-8" strokeWidth={1.75} />
-          </button>
-          <button
-            type="button"
-            onClick={() => setAjudaVisivel(false)}
-            aria-label="Ocultar ajuda"
-            className="absolute -right-[7px] -bottom-[7px] flex size-[14px] items-center justify-center rounded-full bg-destructive text-[13.3333px] leading-none text-white"
-          >
-            ×
-          </button>
-        </div>
-      )}
+      <aside className="flex flex-col justify-center gap-10 overflow-hidden bg-accent py-12 pl-14 max-lg:hidden xl:pl-20">
+        <p className="max-w-lg pr-10 text-4xl leading-tight font-semibold tracking-tight text-balance text-accent-foreground">
+          Agenda, ficha e financeiro num só lugar.
+        </p>
+        <AgendaPreview />
+      </aside>
 
       <CadastroDialog open={cadastroOpen} onOpenChange={setCadastroOpen} onDone={(l) => setLogin(l)} />
       <EsqueciDialog open={esqueciOpen} onOpenChange={setEsqueciOpen} initial={loginStr} />
@@ -169,115 +123,85 @@ export default function Login() {
   )
 }
 
-/* ---------------------------------------------------------------- Banner */
+/* ---------------------------------------------------------------- Preview */
 
-const SLIDES = [
-  { pre: "Rápido, completo e na", hl: "nuvem.", art: "monitor" },
-  { pre: "Consultório, clínica ou", hl: "rede de clínicas.", art: "team" },
-  { pre: "Agenda, ficha e financeiro", hl: "num só lugar.", art: "phone" },
+const HORAS = ["08:00", "09:00", "10:00", "11:00", "12:00", "13:00"]
+const COLUNAS = [
+  {
+    nome: "Dra. Ana",
+    area: "Clínica geral",
+    cor: "#21aaad",
+    itens: [
+      { ini: 0.5, dur: 1, nome: "Carla Mendes", oque: "Restauração em resina", status: "confirmado" },
+      { ini: 2, dur: 0.5, nome: "Diego Ferreira", oque: "", status: "agendado" },
+      { ini: 3, dur: 1.5, nome: "Gabriela Nunes", oque: "Tratamento de canal", status: "confirmado" },
+    ],
+  },
+  {
+    nome: "Dr. Bruno",
+    area: "Ortodontia",
+    cor: "#d97706",
+    itens: [
+      { ini: 0, dur: 1, nome: "Elisa Rocha", oque: "Manutenção de aparelho", status: "atendido" },
+      { ini: 1.5, dur: 1, nome: "Fábio Teixeira", oque: "Avaliação", status: "confirmado" },
+      { ini: 4, dur: 1, nome: "Henrique Alves", oque: "Contenção", status: "agendado" },
+    ],
+  },
 ] as const
 
-function Banner() {
-  const [api, setApi] = React.useState<CarouselApi>()
-  const [current, setCurrent] = React.useState(0)
-
-  React.useEffect(() => {
-    if (!api) return
-    const onSelect = () => setCurrent(api.selectedScrollSnap())
-    onSelect()
-    api.on("select", onSelect)
-    const t = window.setInterval(() => api.scrollNext(), 4000)
-    return () => {
-      window.clearInterval(t)
-      api.off("select", onSelect)
-    }
-  }, [api])
-
+/** Still picture of the app's own day view, with made-up patients. */
+function AgendaPreview() {
+  const h = 76
   return (
-    <Carousel setApi={setApi} opts={{ loop: true }} className="relative h-full w-full overflow-hidden">
-      <CarouselContent className="ml-0 h-[490px]">
-        {SLIDES.map((s, i) => (
-          <CarouselItem key={i} className="relative h-[490px] pl-0">
-            <SlideArt kind={s.art} />
-            <p className="absolute right-[24px] bottom-[42px] left-[34px] text-[30px] leading-[39px] font-light text-black">
-              {s.pre} <span className="font-normal text-[#21aaad]">{s.hl}</span>
+    <div aria-hidden className="w-[760px] rounded-l-2xl border border-r-0 bg-card shadow-xl select-none">
+      <div className="flex border-b">
+        <div className="w-16 border-r" />
+        {COLUNAS.map((c) => (
+          <div key={c.nome} className="flex-1 border-r px-4 py-3">
+            <p className="flex items-center gap-2 text-sm font-semibold">
+              <span className="size-2.5 rounded-full" style={{ background: c.cor }} />
+              {c.nome}
             </p>
-          </CarouselItem>
-        ))}
-      </CarouselContent>
-      <div className="absolute bottom-[12px] left-0 flex w-full justify-center gap-[4px]">
-        {SLIDES.map((_, i) => (
-          <button
-            key={i}
-            type="button"
-            aria-label={`Banner ${i + 1}`}
-            onClick={() => api?.scrollTo(i)}
-            className={cn(
-              "size-[14px] rounded-full border-2 border-[#a5a5a5]",
-              current === i ? "bg-[#a5a5a5]" : "bg-white",
-            )}
-          />
+            <p className="text-xs text-muted-foreground">{c.area}</p>
+          </div>
         ))}
       </div>
-    </Carousel>
-  )
-}
-
-/** Drawn placeholder pictures (no photos): soft gradient scenes in the theme colours. */
-function SlideArt({ kind }: { kind: "monitor" | "team" | "phone" }) {
-  return (
-    <svg viewBox="0 0 464 490" className="absolute inset-0 size-full" aria-hidden="true">
-      <defs>
-        <linearGradient id={`bg-${kind}`} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#f4f7f7" />
-          <stop offset="1" stopColor="#dfeeee" />
-        </linearGradient>
-      </defs>
-      <rect width="464" height="490" fill={`url(#bg-${kind})`} />
-      {kind === "monitor" && (
-        <g>
-          <rect x="178" y="14" width="300" height="250" rx="12" fill="#2b2f33" />
-          <rect x="192" y="28" width="272" height="222" fill="#fff" />
-          <rect x="192" y="28" width="272" height="20" fill="#e6f6f6" />
-          {Array.from({ length: 12 }).map((_, i) => (
-            <rect key={i} x="232" y={60 + i * 15} width={180 - (i % 4) * 25} height="6" rx="2" fill={i === 3 ? "#21aaad" : "#cfd8d8"} />
+      <div className="flex">
+        <div className="w-16 border-r">
+          {HORAS.map((x) => (
+            <div key={x} className="border-b pt-1.5 pr-2 text-right text-xs text-muted-foreground tabular-nums last:border-b-0" style={{ height: h }}>
+              {x}
+            </div>
           ))}
-          <rect x="200" y="56" width="24" height="186" fill="#f1f4f4" />
-          <path d="M300 264h56l10 60h-76z" fill="#d6dcdc" />
-          <rect x="262" y="322" width="132" height="10" rx="5" fill="#c4cccc" />
-          <circle cx="92" cy="200" r="54" fill="#cfe3e3" />
-          <path d="M8 420c10-120 60-170 110-170s90 60 100 170z" fill="#e9eded" />
-        </g>
-      )}
-      {kind === "team" && (
-        <g>
-          {[
-            [120, "#bfe3e4"],
-            [250, "#d9e6e6"],
-            [370, "#c9dede"],
-          ].map(([x, c], i) => (
-            <g key={i}>
-              <circle cx={x as number} cy={150 + (i % 2) * 30} r="44" fill={c as string} />
-              <path d={`M${(x as number) - 80} 440c0-110 40-180 80-180s80 70 80 180z`} fill="#fff" stroke="#d5e0e0" strokeWidth="2" />
-            </g>
-          ))}
-        </g>
-      )}
-      {kind === "phone" && (
-        <g>
-          <rect x="250" y="40" width="150" height="290" rx="22" fill="#2b2f33" />
-          <rect x="261" y="62" width="128" height="246" rx="6" fill="#fff" />
-          {Array.from({ length: 6 }).map((_, i) => (
-            <rect key={i} x="271" y={78 + i * 36} width="108" height="26" rx="4" fill={i === 1 ? "#21aaad" : "#e6f0f0"} />
-          ))}
-          <rect x="40" y="90" width="170" height="160" rx="10" fill="#fff" stroke="#d5e0e0" strokeWidth="2" />
-          <rect x="40" y="90" width="170" height="32" rx="10" fill="#21aaad" />
-          {Array.from({ length: 15 }).map((_, i) => (
-            <rect key={i} x={54 + (i % 5) * 30} y={136 + Math.floor(i / 5) * 34} width="22" height="22" rx="3" fill={i === 7 ? "#21aaad" : "#eef3f3"} />
-          ))}
-        </g>
-      )}
-    </svg>
+        </div>
+        {COLUNAS.map((c) => (
+          <div key={c.nome} className="relative flex-1 border-r">
+            {HORAS.map((x) => (
+              <div key={x} className="border-b last:border-b-0" style={{ height: h }} />
+            ))}
+            {c.itens.map((i) => (
+              <div
+                key={i.nome}
+                className="absolute inset-x-1.5 flex flex-col justify-center overflow-hidden rounded-md border border-l-[3px] px-3 text-sm"
+                style={{
+                  top: i.ini * h + 2,
+                  height: i.dur * h - 4,
+                  borderColor: `${c.cor}55`,
+                  borderLeftColor: c.cor,
+                  background: `color-mix(in srgb, ${c.cor} 12%, white)`,
+                }}
+              >
+                <span className="flex items-center gap-2 font-medium">
+                  <span className="size-2 rounded-full" style={{ background: STATUS_AGENDA[i.status].color }} />
+                  {i.nome}
+                </span>
+                {i.oque && <span className="text-xs text-muted-foreground">{i.oque}</span>}
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+    </div>
   )
 }
 
@@ -344,7 +268,7 @@ function CadastroDialog({
           <Field label="Confirme a senha *" htmlFor="c-conf">
             <Input id="c-conf" type="password" value={f.conf} onChange={set("conf")} />
           </Field>
-          {erro && <p role="alert" className="text-[12px] font-bold text-destructive sm:col-span-2">{erro}</p>}
+          {erro && <p role="alert" className="text-sm text-destructive sm:col-span-2">{erro}</p>}
           <DialogFooter className="sm:col-span-2">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancelar
@@ -387,11 +311,11 @@ function EsqueciDialog({ open, onOpenChange, initial }: { open: boolean; onOpenC
           </DialogDescription>
         </DialogHeader>
         {temp ? (
-          <div className="flex flex-col items-center gap-2 rounded-[3px] border bg-muted p-4">
+          <div className="flex flex-col items-center gap-2 rounded-lg border bg-muted p-4">
             <Check className="size-6 text-success" />
-            <span className="text-[12px] text-muted-foreground">Senha temporária</span>
-            <code className="text-[20px] font-bold tracking-widest">{temp}</code>
-            <span className="text-center text-[11px] text-muted-foreground">
+            <span className="text-sm text-muted-foreground">Senha temporária</span>
+            <code className="text-xl font-semibold tracking-widest">{temp}</code>
+            <span className="text-center text-xs text-muted-foreground">
               Sem servidor de e-mail configurado, a senha é mostrada aqui em vez de enviada.
             </span>
           </div>
@@ -400,7 +324,7 @@ function EsqueciDialog({ open, onOpenChange, initial }: { open: boolean; onOpenC
             <Field label="Login" htmlFor="e-login">
               <Input id="e-login" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
             </Field>
-            {erro && <p role="alert" className="text-[12px] font-bold text-destructive">{erro}</p>}
+            {erro && <p role="alert" className="text-sm text-destructive">{erro}</p>}
           </form>
         )}
         <DialogFooter>

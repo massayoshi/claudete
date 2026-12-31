@@ -11,7 +11,7 @@ export default function ContasBancarias() {
   const total = db.contasBancarias.reduce((s, c) => s + (c.saldoInicial ?? 0), 0)
 
   const columns: ColunaCrud<ContaBancaria>[] = [
-    { key: "nome", label: "Nome", required: true, full: true, className: "font-bold", placeholder: "Ex.: Conta movimento" },
+    { key: "nome", label: "Nome", required: true, full: true, className: "font-semibold", placeholder: "Ex.: Conta movimento" },
     { key: "prestadorId", label: "Prestador", type: "select", optional: true, options: prestadores, placeholder: "Da clínica (nenhum)", hideOnMobile: true },
     { key: "banco", label: "Banco", placeholder: "Nome ou número do banco" },
     { key: "agencia", label: "Agência", hideOnMobile: true, maxLength: 12 },
@@ -26,7 +26,7 @@ export default function ContasBancarias() {
         subtitle={`${db.contasBancarias.length} conta(s) · saldo inicial total ${money(total)}`}
         icon={<Landmark />}
       />
-      <div className="p-4">
+      <div className="page-body">
         <CrudTabela<ContaBancaria>
           columns={columns}
           rows={rows}

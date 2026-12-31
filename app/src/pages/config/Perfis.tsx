@@ -17,7 +17,7 @@ export default function Perfis() {
   const titulos = new Map(GRUPOS.flatMap((g) => g.modulos).map((m) => [m.id, m.title]))
 
   const columns: ColunaCrud<Perfil>[] = [
-    { key: "nome", label: "Nome", required: true, full: true, className: "font-bold" },
+    { key: "nome", label: "Nome", required: true, full: true, className: "font-semibold" },
     { key: "descricao", label: "Descrição", type: "textarea", hideOnMobile: true, className: "text-muted-foreground" },
     {
       key: "modulos",
@@ -26,7 +26,7 @@ export default function Perfis() {
       render: (p) => {
         const nomes = p.modulos.filter((m) => !SEMPRE.includes(m) && titulos.has(m)).map((m) => titulos.get(m)!)
         return (
-          <span className="text-[12px]" title={nomes.join(", ")}>
+          <span className="text-sm" title={nomes.join(", ")}>
             {nomes.length} {nomes.length === 1 ? "módulo" : "módulos"}
           </span>
         )
@@ -38,8 +38,8 @@ export default function Perfis() {
   return (
     <div>
       <PageHeader title="Perfis de acesso" subtitle="Defina quais módulos cada perfil de usuário pode abrir" icon={<ShieldCheck />} />
-      <div className="flex flex-col gap-3 p-4">
-        <p className="text-[12px] text-muted-foreground">
+      <div className="flex flex-col gap-4 page-body">
+        <p className="text-sm text-muted-foreground">
           Atribua o perfil a cada usuário em Opções da conta → Usuários. Administradores e usuários sem perfil acessam tudo.
         </p>
         <CrudTabela<Perfil>
@@ -78,15 +78,15 @@ function ModulosForm({ modulos, onChange }: { modulos: string[]; onChange: (m: s
   }
   return (
     <fieldset className="flex min-w-0 flex-col gap-2">
-      <legend className="mb-1 text-[12px] font-bold text-label">Módulos liberados</legend>
+      <legend className="mb-1 text-sm font-semibold text-label">Módulos liberados</legend>
       <div className="grid gap-3 sm:grid-cols-2">
         {GRUPOS.map((g) => {
           const ids = g.modulos.filter((m) => !SEMPRE.includes(m.id)).map((m) => m.id)
           const todos = ids.length > 0 && ids.every((id) => marcado.has(id))
           const alguns = ids.some((id) => marcado.has(id))
           return (
-            <div key={g.id} className="min-w-0 rounded-[3px] border p-2">
-              <Label className="flex items-center gap-2 text-[13px] font-bold">
+            <div key={g.id} className="min-w-0 rounded-lg border p-2">
+              <Label className="flex items-center gap-2 text-sm font-semibold">
                 <Checkbox
                   checked={todos || (ids.length === 0)}
                   indeterminate={!todos && alguns}
@@ -100,7 +100,7 @@ function ModulosForm({ modulos, onChange }: { modulos: string[]; onChange: (m: s
                 {g.modulos.map((m) => {
                   const sempre = SEMPRE.includes(m.id)
                   return (
-                    <Label key={m.id} className="flex items-center gap-2 text-[12px] font-normal">
+                    <Label key={m.id} className="flex items-center gap-2 text-sm font-normal">
                       <Checkbox checked={sempre || marcado.has(m.id)} disabled={sempre} onCheckedChange={(c) => toggle([m.id], !!c)} />
                       <span className="min-w-0">
                         {m.title}

@@ -1,4 +1,5 @@
 import * as React from "react"
+import { nomeSaudacao, nomeBusca } from "@/pages/paciente/util"
 import { Copy, Download, Info, Mail, MessageCircle, RotateCcw } from "lucide-react"
 import { toast } from "sonner"
 import { Button, buttonVariants } from "@/components/ui/button"
@@ -7,7 +8,14 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
-import { EmptyState, Field, PageHeader, SimpleSelect } from "@/components/common"
+import {
+  EmptyState,
+  Field,
+  ItemMovel,
+  ListaMovel,
+  PageHeader,
+  SimpleSelect,
+} from "@/components/common"
 import { todayISO, uid, upsert, useDB, type Agendamento, type DB, type MensagemEnviada, type Paciente } from "@/lib/db"
 import { dateBR, matches, parseISO } from "@/lib/format"
 import { cn } from "@/lib/utils"
@@ -33,10 +41,6 @@ const PRESETS: Record<Publico, string> = {
     "Olá, {primeiro_nome}! Sentimos sua falta na consulta marcada na {clinica}. Gostaria de remarcar? Responda esta mensagem e encontramos um novo horário para você.",
 }
 
-function primeiroNome(nome: string) {
-  return nome.trim().split(/\s+/)[0] ?? ""
-}
-
 function fone(p: Paciente) {
   return p.celular || p.telefone || ""
 }
@@ -50,7 +54,7 @@ function waDigits(p: Paciente) {
 function render(msg: string, d: Destinatario, clinica: string) {
   const values: Record<string, string> = {
     nome: d.paciente.nome,
-    primeiro_nome: primeiroNome(d.paciente.nome),
+    primeiro_nome: nomeSaudacao(d.paciente),
     data_consulta: d.consulta ? dateBR(d.consulta.data) : "",
     hora_consulta: d.consulta?.hora ?? "",
     clinica,
@@ -142,7 +146,7 @@ export default function MalaDireta() {
     { value: "faltosos", label: "Faltosos (últimos 90 dias)" },
   ]
 
-  const visiveis = lista.filter((d) => matches(d.paciente.nome, busca) || matches(fone(d.paciente), busca) || matches(d.paciente.email, busca))
+  const visiveis = lista.filter((d) => matches(nomeBusca(d.paciente), busca) || matches(fone(d.paciente), busca) || matches(d.paciente.email, busca))
   const selecionados = lista.filter((d) => !desmarcados.has(d.paciente.id))
   const visSel = visiveis.filter((d) => !desmarcados.has(d.paciente.id))
   const todosVis = visiveis.length > 0 && visSel.length === visiveis.length
@@ -242,25 +246,60 @@ export default function MalaDireta() {
     })
   }
 
-  const linkCls = cn(buttonVariants({ variant: "outline", size: "xs" }), "text-[11px]")
+  const linkCls = cn(buttonVariants({ variant: "outline", size: "xs" }), "text-xs")
   const linkOff = "pointer-events-none opacity-40"
+  const envio = (d: (typeof visiveis)[number]) => {
+    const p = d.paciente
+    const texto = render(mensagem, d, clinica)
+    const wa = waDigits(p)
+    const waHref = wa ? `https://wa.me/${wa}?text=${encodeURIComponent(texto)}` : undefined
+    const mailHref = p.email
+      ? `mailto:${encodeURIComponent(p.email)}?subject=${encodeURIComponent(clinica)}&body=${encodeURIComponent(texto)}`
+      : undefined
+    return (
+      <div className="flex justify-end gap-1">
+        <a
+          href={waHref}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-disabled={!waHref}
+          title={waHref ? "Abrir conversa no WhatsApp" : "Paciente sem telefone"}
+          onClick={() => waHref && registrarEnvio("whatsapp", d, fone(p), texto)}
+          className={cn(linkCls, "text-success", !waHref && linkOff)}
+        >
+          <MessageCircle /> WhatsApp
+        </a>
+        <a
+          href={mailHref}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-disabled={!mailHref}
+          title={mailHref ? "Abrir no programa de e-mail" : "Paciente sem e-mail"}
+          onClick={() => mailHref && registrarEnvio("email", d, p.email ?? "", texto)}
+          className={cn(linkCls, !mailHref && linkOff)}
+        >
+          <Mail /> E-mail
+        </a>
+      </div>
+    )
+  }
   const mostrarConsulta = publico === "amanha" || lista.some((d) => d.consulta)
 
   return (
     <div>
       <PageHeader title="Mala direta" subtitle="Mensagens para grupos de pacientes por WhatsApp ou e-mail" icon={<Mail />}>
-        <Button size="sm" variant="outline" onClick={copiarEmails}>
+        <Button variant="outline" onClick={copiarEmails}>
           <Copy /> Copiar lista de e-mails
         </Button>
-        <Button size="sm" variant="outline" onClick={exportarCSV}>
+        <Button variant="outline" onClick={exportarCSV}>
           <Download /> Exportar CSV
         </Button>
       </PageHeader>
 
-      <div className="grid gap-3 p-4 xl:grid-cols-[minmax(0,1fr)_400px]">
-        <Card className="min-w-0 rounded-[3px]">
+      <div className="grid gap-4 page-body 2xl:grid-cols-[minmax(0,1fr)_400px]">
+        <Card className="min-w-0">
           <CardHeader className="flex flex-col gap-3">
-            <CardTitle className="text-[13px] font-bold">Destinatários</CardTitle>
+            <CardTitle className="text-sm font-semibold">Destinatários</CardTitle>
             <div className="grid w-full gap-3 sm:grid-cols-[minmax(0,1fr)_220px]">
               <Field label="Público" htmlFor="md-publico">
                 <SimpleSelect id="md-publico" value={publico} onChange={trocarPublico} options={publicos} />
@@ -271,11 +310,11 @@ export default function MalaDireta() {
                   value={busca}
                   onChange={(e) => setBusca(e.target.value)}
                   placeholder="Nome, telefone ou e-mail"
-                  className="text-[12px] md:text-[12px]"
+                  className="text-sm md:text-sm"
                 />
               </Field>
             </div>
-            <p className="text-[12px] text-muted-foreground">
+            <p className="text-sm text-muted-foreground">
               {lista.length} paciente(s) encontrado(s) · <strong className="text-foreground">{selecionados.length}</strong> selecionado(s)
             </p>
           </CardHeader>
@@ -283,90 +322,96 @@ export default function MalaDireta() {
             {visiveis.length === 0 ? (
               <EmptyState text={lista.length === 0 ? "Nenhum paciente neste público." : "Nenhum paciente corresponde ao filtro."} />
             ) : (
-              <Table className="text-[12px]">
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="w-8 pl-4">
-                      <Checkbox
-                        checked={todosVis}
-                        indeterminate={algunsVis}
-                        onCheckedChange={(v) => toggleTodos(!!v)}
-                        aria-label="Selecionar todos"
-                      />
-                    </TableHead>
-                    <TableHead>Paciente</TableHead>
-                    <TableHead>Telefone</TableHead>
-                    <TableHead>E-mail</TableHead>
-                    {mostrarConsulta && <TableHead>Consulta</TableHead>}
-                    <TableHead className="pr-4 text-right">Enviar</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
+              <>
+                <div className="hidden lg:block">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead className="w-8 pl-4">
+                          <Checkbox
+                            checked={todosVis}
+                            indeterminate={algunsVis}
+                            onCheckedChange={(v) => toggleTodos(!!v)}
+                            aria-label="Selecionar todos"
+                          />
+                        </TableHead>
+                        <TableHead>Paciente</TableHead>
+                        <TableHead>Telefone</TableHead>
+                        <TableHead>E-mail</TableHead>
+                        {mostrarConsulta && <TableHead>Consulta</TableHead>}
+                        <TableHead className="pr-4 text-right">Enviar</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {visiveis.map((d) => {
+                        const p = d.paciente
+                        const sel = !desmarcados.has(p.id)
+                        return (
+                          <TableRow key={p.id} data-state={sel ? "selected" : undefined}>
+                            <TableCell className="pl-4">
+                              <Checkbox checked={sel} onCheckedChange={(v) => toggle(p.id, !!v)} aria-label={`Selecionar ${p.nome}`} />
+                            </TableCell>
+                            <TableCell className="min-w-[160px] whitespace-normal wrap-anywhere font-semibold">
+                              <a href={"#/app/pacientes/" + p.id} className="text-link hover:underline">
+                                {p.nome}
+                              </a>
+                            </TableCell>
+                            <TableCell className="whitespace-nowrap">{fone(p) || <span className="text-muted-foreground">—</span>}</TableCell>
+                            <TableCell className="min-w-[160px] whitespace-normal wrap-anywhere">{p.email || <span className="text-muted-foreground">—</span>}</TableCell>
+                            {mostrarConsulta && (
+                              <TableCell className="whitespace-nowrap">
+                                {d.consulta ? `${dateBR(d.consulta.data)} ${d.consulta.hora}` : <span className="text-muted-foreground">—</span>}
+                              </TableCell>
+                            )}
+                            <TableCell className="pr-4">{envio(d)}</TableCell>
+                          </TableRow>
+                        )
+                      })}
+                    </TableBody>
+                  </Table>
+                </div>
+                <ListaMovel>
+                  <li>
+                    <label className="flex min-h-11 items-center gap-3 px-4 text-sm font-medium">
+                      <Checkbox checked={todosVis} indeterminate={algunsVis} onCheckedChange={(v) => toggleTodos(!!v)} />
+                      Selecionar todos
+                    </label>
+                  </li>
                   {visiveis.map((d) => {
                     const p = d.paciente
-                    const sel = !desmarcados.has(p.id)
-                    const texto = render(mensagem, d, clinica)
-                    const wa = waDigits(p)
-                    const waHref = wa ? `https://wa.me/${wa}?text=${encodeURIComponent(texto)}` : undefined
-                    const mailHref = p.email
-                      ? `mailto:${encodeURIComponent(p.email)}?subject=${encodeURIComponent(clinica)}&body=${encodeURIComponent(texto)}`
-                      : undefined
                     return (
-                      <TableRow key={p.id} data-state={sel ? "selected" : undefined}>
-                        <TableCell className="pl-4">
-                          <Checkbox checked={sel} onCheckedChange={(v) => toggle(p.id, !!v)} aria-label={`Selecionar ${p.nome}`} />
-                        </TableCell>
-                        <TableCell className="font-bold">
+                      <ItemMovel
+                        key={p.id}
+                        inicio={
+                          <span className="mt-0.5">
+                            <Checkbox checked={!desmarcados.has(p.id)} onCheckedChange={(v) => toggle(p.id, !!v)} aria-label={`Selecionar ${p.nome}`} />
+                          </span>
+                        }
+                        titulo={
                           <a href={"#/app/pacientes/" + p.id} className="text-link hover:underline">
                             {p.nome}
                           </a>
-                        </TableCell>
-                        <TableCell className="whitespace-nowrap">{fone(p) || <span className="text-muted-foreground">—</span>}</TableCell>
-                        <TableCell>{p.email || <span className="text-muted-foreground">—</span>}</TableCell>
-                        {mostrarConsulta && (
-                          <TableCell className="whitespace-nowrap">
-                            {d.consulta ? `${dateBR(d.consulta.data)} ${d.consulta.hora}` : <span className="text-muted-foreground">—</span>}
-                          </TableCell>
-                        )}
-                        <TableCell className="pr-4">
-                          <div className="flex justify-end gap-1">
-                            <a
-                              href={waHref}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              aria-disabled={!waHref}
-                              title={waHref ? "Abrir conversa no WhatsApp" : "Paciente sem telefone"}
-                              onClick={() => waHref && registrarEnvio("whatsapp", d, fone(p), texto)}
-                              className={cn(linkCls, "text-success", !waHref && linkOff)}
-                            >
-                              <MessageCircle /> WhatsApp
-                            </a>
-                            <a
-                              href={mailHref}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              aria-disabled={!mailHref}
-                              title={mailHref ? "Abrir no programa de e-mail" : "Paciente sem e-mail"}
-                              onClick={() => mailHref && registrarEnvio("email", d, p.email ?? "", texto)}
-                              className={cn(linkCls, !mailHref && linkOff)}
-                            >
-                              <Mail /> E-mail
-                            </a>
-                          </div>
-                        </TableCell>
-                      </TableRow>
+                        }
+                        detalhe={
+                          <>
+                            {[fone(p), p.email].filter(Boolean).join(" · ") || "Sem contato"}
+                            {mostrarConsulta && d.consulta && <span className="block">Consulta {dateBR(d.consulta.data)} {d.consulta.hora}</span>}
+                          </>
+                        }
+                        acoes={envio(d)}
+                      />
                     )
                   })}
-                </TableBody>
-              </Table>
+                </ListaMovel>
+              </>
             )}
           </CardContent>
         </Card>
 
         <div className="flex min-w-0 flex-col gap-3">
-          <Card className="rounded-[3px]">
+          <Card>
             <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
-              <CardTitle className="text-[13px] font-bold">Mensagem</CardTitle>
+              <CardTitle className="text-sm font-semibold">Mensagem</CardTitle>
               <Button size="xs" variant="ghost" onClick={() => setMensagem(PRESETS[publico])} title="Restaurar a mensagem sugerida para este público">
                 <RotateCcw /> Usar modelo sugerido
               </Button>
@@ -379,7 +424,7 @@ export default function MalaDireta() {
                     type="button"
                     variant="outline"
                     size="xs"
-                    className="font-mono text-[11px] text-primary"
+                    className="font-mono text-xs text-primary"
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => inserir(tag)}
                   >
@@ -392,22 +437,22 @@ export default function MalaDireta() {
                 value={mensagem}
                 onChange={(e) => setMensagem(e.target.value)}
                 aria-label="Texto da mensagem"
-                className="min-h-[150px] text-[13px] md:text-[13px]"
+                className="min-h-[150px] text-sm md:text-sm"
               />
               <div>
-                <p className="mb-1 text-[12px] font-bold text-label">
+                <p className="mb-1 text-sm font-semibold text-label">
                   Pré-visualização {primeiro ? `— ${primeiro.paciente.nome}` : ""}
                 </p>
                 {primeiro ? (
-                  <div className="rounded-[3px] border bg-[#e7f7ee] p-3 text-[13px] whitespace-pre-wrap">{render(mensagem, primeiro, clinica)}</div>
+                  <div className="rounded-lg border bg-success/10 p-3 text-sm whitespace-pre-wrap">{render(mensagem, primeiro, clinica)}</div>
                 ) : (
-                  <p className="text-[12px] text-muted-foreground">Selecione ao menos um destinatário para ver a mensagem.</p>
+                  <p className="text-sm text-muted-foreground">Selecione ao menos um destinatário para ver a mensagem.</p>
                 )}
               </div>
             </CardContent>
           </Card>
 
-          <div className="flex gap-2 rounded-[3px] border border-primary/30 bg-primary/5 p-3 text-[12px] text-muted-foreground">
+          <div className="flex gap-2 rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm text-muted-foreground">
             <Info className="mt-0.5 size-4 shrink-0 text-primary" />
             <p>
               Os botões <strong>WhatsApp</strong> e <strong>E-mail</strong> abrem uma nova aba com a mensagem já preenchida para cada paciente;

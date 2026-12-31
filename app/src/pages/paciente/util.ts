@@ -1,5 +1,6 @@
-import type { Agendamento, Anamnese, PerguntaAnamnese, StatusItemFicha } from "@/lib/db"
+import type { Agendamento, Anamnese, Paciente, PerguntaAnamnese, StatusItemFicha } from "@/lib/db"
 import { getDB, todayISO } from "@/lib/db"
+import { matches, semAcento } from "@/lib/format"
 
 /** Keeps only digits. */
 export function digits(s: string | undefined): string {
@@ -35,6 +36,49 @@ export function formatFone(s: string): string {
   if (d.length <= 6) return `(${d.slice(0, 2)}) ${d.slice(2)}`
   if (d.length <= 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`
   return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`
+}
+
+/** Whether a patient matches a search by name (full or preferred), e-mail, CPF or phone (digits alone also work). */
+export function pacienteCombina(p: Paciente, busca: string): boolean {
+  const termo = busca.trim()
+  if (!termo) return true
+  if ([p.nome, p.nomePreferido, p.email, p.cpf, p.celular, p.telefone].some((v) => matches(v, termo))) return true
+  // "123456" finds "123.456...".
+  const dig = digits(termo)
+  return dig.length >= 3 && [p.cpf, p.celular, p.telefone].some((v) => digits(v).includes(dig))
+}
+
+/** Text used by the screens that search records by patient name. */
+export function nomeBusca(p?: Paciente): string {
+  return p ? `${p.nome} ${p.nomePreferido ?? ""}` : ""
+}
+
+/** How to greet the patient in a message: the preferred name, else the first name. */
+export function nomeSaudacao(p: Paciente): string {
+  return p.nomePreferido || (p.nome.trim().split(/\s+/)[0] ?? "")
+}
+
+/**
+ * Short name for lists and the agenda, by patient id: the preferred name when there is one.
+ * If two patients like to be called the same, both keep the full name so they are not mixed up.
+ */
+export function nomesCurtos(pacientes: Paciente[]): (id?: string) => string {
+  const chave = (s: string) => semAcento(s.trim())
+  const usos = new Map<string, number>()
+  for (const p of pacientes) {
+    // A patient whose full name equals someone's preferred name also counts.
+    for (const n of new Set([chave(p.nome), chave(p.nomePreferido || p.nome)])) usos.set(n, (usos.get(n) ?? 0) + 1)
+  }
+  const nomes = new Map(
+    pacientes.map((p) => [p.id, p.nomePreferido && usos.get(chave(p.nomePreferido)) === 1 ? p.nomePreferido : p.nome]),
+  )
+  return (id) => (id && nomes.get(id)) || "Paciente removido"
+}
+
+/** "Carla Souza Mendes" -> "CM". */
+export function iniciais(nome: string): string {
+  const partes = nome.trim().split(/\s+/)
+  return ((partes[0]?.[0] ?? "") + (partes.length > 1 ? partes[partes.length - 1][0] : "")).toUpperCase()
 }
 
 // ---------------------------------------------------------------- agendamentos

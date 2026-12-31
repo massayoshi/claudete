@@ -44,36 +44,36 @@ export default function PagamentoPublico({ id }: { id: string }) {
   return (
     <div className="flex min-h-dvh flex-col items-center bg-panel px-4 py-10">
       <Logo className="mb-6 text-[26px]" />
-      <Card className="w-full max-w-sm rounded-[3px]">
+      <Card className="w-full max-w-sm">
         {erro ? (
-          <CardContent className="py-8 text-center text-[13px] text-muted-foreground">{erro}</CardContent>
+          <CardContent className="py-8 text-center text-sm text-muted-foreground">{erro}</CardContent>
         ) : !dados ? (
-          <CardContent className="py-8 text-center text-[13px] text-muted-foreground">Carregando…</CardContent>
+          <CardContent className="py-8 text-center text-sm text-muted-foreground">Carregando…</CardContent>
         ) : (
           <>
             <CardHeader className="text-center">
-              <CardTitle className="text-[13px] font-normal text-muted-foreground">{dados.clinica}</CardTitle>
-              <p className="text-[26px] font-bold text-foreground">{money(dados.valor)}</p>
-              <p className="text-[12px] text-muted-foreground">
+              <CardTitle className="text-sm font-normal text-muted-foreground">{dados.clinica}</CardTitle>
+              <p className="text-[26px] font-semibold text-foreground">{money(dados.valor)}</p>
+              <p className="text-sm text-muted-foreground">
                 {dados.descricao}
                 {dados.paciente ? ` · ${dados.paciente}` : ""}
               </p>
-              <p className="text-[12px] text-muted-foreground">Vencimento: {dateBR(dados.vencimento)}</p>
+              <p className="text-sm text-muted-foreground">Vencimento: {dateBR(dados.vencimento)}</p>
             </CardHeader>
             <CardContent className="flex flex-col items-center gap-3">
               {dados.status === "pago" ? (
-                <p className="flex items-center gap-2 text-[14px] font-bold text-success">
+                <p className="flex items-center gap-2 text-sm font-semibold text-success">
                   <CheckCircle2 className="size-5" /> Pagamento confirmado. Obrigado!
                 </p>
               ) : dados.status === "cancelado" ? (
-                <p className="text-[13px] text-muted-foreground">Esta cobrança foi cancelada.</p>
+                <p className="text-sm text-muted-foreground">Esta cobrança foi cancelada.</p>
               ) : (
                 <>
                   {dados.pixCopiaCola && (
                     <>
-                      {qr && <img src={qr} alt="QR code Pix" className="size-[220px] rounded-[3px] border bg-white p-1" />}
-                      <p className="text-center text-[12px] text-muted-foreground">Abra o app do seu banco, escolha Pix e leia o QR code ou use o código abaixo.</p>
-                      <Textarea readOnly value={dados.pixCopiaCola} className="h-16 resize-none font-mono text-[10px]" aria-label="Pix copia e cola" />
+                      {qr && <img src={qr} alt="QR code Pix" className="size-[220px] rounded-lg border bg-white p-1" />}
+                      <p className="text-center text-sm text-muted-foreground">Abra o app do seu banco, escolha Pix e leia o QR code ou use o código abaixo.</p>
+                      <Textarea readOnly value={dados.pixCopiaCola} className="h-16 resize-none font-mono text-xs" aria-label="Pix copia e cola" />
                       <Button
                         className="w-full"
                         onClick={() =>

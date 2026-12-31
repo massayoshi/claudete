@@ -5,7 +5,15 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { EmptyState, Field, PageHeader, SimpleSelect, StatusPill } from "@/components/common"
+import {
+  EmptyState,
+  Field,
+  ItemMovel,
+  ListaMovel,
+  PageHeader,
+  SimpleSelect,
+  StatusPill,
+} from "@/components/common"
 import { toISODate, todayISO, useDB, type MensagemEnviada } from "@/lib/db"
 import { matches } from "@/lib/format"
 import { downloadCSV } from "@/lib/csv"
@@ -65,18 +73,18 @@ export default function MensagensEnviadas() {
   return (
     <div>
       <PageHeader title="Mensagens enviadas" subtitle="Histórico de e-mails, WhatsApp e SMS enviados aos pacientes" icon={<MailCheck />}>
-        <Button size="sm" variant="outline" onClick={exportar}>
+        <Button variant="outline" onClick={exportar}>
           <Download /> Exportar CSV
         </Button>
       </PageHeader>
 
-      <div className="flex flex-col gap-3 p-4">
+      <div className="flex flex-col gap-4 page-body">
         <div className="flex flex-wrap items-end gap-3">
           <Field label="De" htmlFor="msg-de" className="w-[150px]">
-            <Input id="msg-de" type="date" value={de} onChange={(e) => setDe(e.target.value)} className="h-8 text-[12px]" />
+            <Input id="msg-de" type="date" value={de} onChange={(e) => setDe(e.target.value)} />
           </Field>
           <Field label="Até" htmlFor="msg-ate" className="w-[150px]">
-            <Input id="msg-ate" type="date" value={ate} onChange={(e) => setAte(e.target.value)} className="h-8 text-[12px]" />
+            <Input id="msg-ate" type="date" value={ate} onChange={(e) => setAte(e.target.value)} />
           </Field>
           <Field label="Canal" htmlFor="msg-canal" className="w-full sm:w-[160px]">
             <SimpleSelect
@@ -92,7 +100,7 @@ export default function MensagensEnviadas() {
           <Field label="Buscar" htmlFor="msg-busca" className="w-full sm:w-[260px]">
             <div className="relative">
               <Search className="pointer-events-none absolute top-1/2 left-2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input id="msg-busca" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Destinatário, endereço ou texto" className="h-8 pl-8 text-[12px]" />
+              <Input id="msg-busca" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Destinatário, endereço ou texto" className="pl-8" />
             </div>
           </Field>
           <Button size="sm" variant="ghost" onClick={() => { setDe(""); setAte("") }}>
@@ -100,44 +108,65 @@ export default function MensagensEnviadas() {
           </Button>
         </div>
 
-        <p className="text-[12px] text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           <b className="text-foreground">{lista.length}</b> mensagem(ns){lista.length > visiveis.length ? ` · exibindo as ${visiveis.length} mais recentes` : ""}. Clique em uma linha para ver o texto.
         </p>
 
-        <div className="min-w-0 rounded-[3px] border bg-background">
+        <div className="min-w-0 overflow-hidden rounded-xl border bg-card">
           {lista.length === 0 ? (
             <EmptyState text={db.mensagens.length ? "Nenhuma mensagem corresponde aos filtros." : "Nenhuma mensagem registrada. As mensagens abertas pela Mala direta aparecem aqui."} />
           ) : (
-            <Table className="text-[12px]">
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="whitespace-nowrap">Data/hora</TableHead>
-                  <TableHead>Canal</TableHead>
-                  <TableHead>Destinatário</TableHead>
-                  <TableHead>Endereço</TableHead>
-                  <TableHead>Assunto</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
+            <>
+              <div className="hidden lg:block">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="whitespace-nowrap">Data/hora</TableHead>
+                      <TableHead>Canal</TableHead>
+                      <TableHead>Destinatário</TableHead>
+                      <TableHead>Endereço</TableHead>
+                      <TableHead>Assunto</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {visiveis.map((m) => (
+                      <TableRow
+                        key={m.id}
+                        className="cursor-pointer"
+                        tabIndex={0}
+                        onClick={() => setAberta(m)}
+                        onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), setAberta(m))}
+                      >
+                        <TableCell className="whitespace-nowrap">{dataHora(m.quando)}</TableCell>
+                        <TableCell>
+                          <StatusPill tone={CANAIS[m.canal]?.tone ?? "muted"}>{CANAIS[m.canal]?.label ?? m.canal}</StatusPill>
+                        </TableCell>
+                        <TableCell className="min-w-[160px] whitespace-normal wrap-anywhere font-semibold">{m.destinatario}</TableCell>
+                        <TableCell className="min-w-[140px] whitespace-normal wrap-anywhere">{m.endereco}</TableCell>
+                        <TableCell className="max-w-[280px] truncate text-muted-foreground">{m.assunto || (m.texto ?? "").slice(0, 80)}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+              <ListaMovel>
                 {visiveis.map((m) => (
-                  <TableRow
+                  <ItemMovel
                     key={m.id}
-                    className="cursor-pointer"
-                    tabIndex={0}
-                    onClick={() => setAberta(m)}
-                    onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), setAberta(m))}
-                  >
-                    <TableCell className="whitespace-nowrap">{dataHora(m.quando)}</TableCell>
-                    <TableCell>
-                      <StatusPill tone={CANAIS[m.canal]?.tone ?? "muted"}>{CANAIS[m.canal]?.label ?? m.canal}</StatusPill>
-                    </TableCell>
-                    <TableCell className="max-w-[200px] truncate font-bold">{m.destinatario}</TableCell>
-                    <TableCell className="max-w-[200px] truncate">{m.endereco}</TableCell>
-                    <TableCell className="max-w-[280px] truncate text-muted-foreground">{m.assunto || (m.texto ?? "").slice(0, 80)}</TableCell>
-                  </TableRow>
+                    titulo={m.destinatario}
+                    detalhe={
+                      <>
+                        {m.endereco}
+                        <span className="block">{dataHora(m.quando)}</span>
+                        <span className="line-clamp-2">{m.assunto || m.texto}</span>
+                      </>
+                    }
+                    status={<StatusPill tone={CANAIS[m.canal]?.tone ?? "muted"}>{CANAIS[m.canal]?.label ?? m.canal}</StatusPill>}
+                    onAbrir={() => setAberta(m)}
+                  />
                 ))}
-              </TableBody>
-            </Table>
+              </ListaMovel>
+            </>
           )}
         </div>
       </div>
@@ -152,7 +181,7 @@ export default function MensagensEnviadas() {
                   {CANAIS[aberta.canal]?.label ?? aberta.canal} para {aberta.destinatario} ({aberta.endereco}) · {dataHora(aberta.quando)}
                 </DialogDescription>
               </DialogHeader>
-              <div className="max-h-[50vh] overflow-y-auto rounded-[3px] border bg-muted p-3 text-[13px] break-words whitespace-pre-wrap">
+              <div className="max-h-[50vh] overflow-y-auto rounded-lg border bg-muted p-3 text-sm break-words whitespace-pre-wrap">
                 {aberta.texto || <span className="text-muted-foreground">Sem texto registrado.</span>}
               </div>
               <DialogFooter>
