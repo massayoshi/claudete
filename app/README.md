@@ -85,15 +85,23 @@ Demo sign-in in this mode: `demo@clinica.com` / `demo1234`. Quick render check o
 
 ## Google Calendar
 
-Dentists can see their appointments on their own devices: **Preferências → Conectar Google Agenda**
-creates a "Claudete" calendar in their Google account and keeps it up to date. For now it is one
-way: changes made in Google do not come back to Claudete.
+Dentists can see and manage their appointments on their own devices: **Preferências → Conectar
+Google Agenda** creates a "Claudete" calendar in their Google account and keeps both in step.
+Changes made in Claudete are sent within seconds; changes made in Google arrive in about a minute.
 
 - Which appointments: the ones of the provider linked to the user, set by an administrator in
   **Opções da conta → Usuários**. Cancelled ones are removed; past ones are not sent.
-- What is sent: the patient's preferred or first name and the time, nothing else. The permission
-  requested gives no access to the person's other calendars.
+- In Google, in the "Claudete" calendar: moving an event reschedules the appointment, deleting it
+  marks it as *desmarcado* (undoing the deletion brings it back), and a new event becomes an
+  appointment with "paciente a definir" and the event's title as a note. Repeating events, all-day
+  events and events over 12 hours are ignored, and so are changes to appointments already marked
+  as attended or missed.
+- If an appointment changed on both sides at once, Claudete wins.
+- What is sent: the patient's preferred or first name and the time. Before a patient is chosen, an
+  event created in Google keeps the title typed there. The permission requested gives no access to
+  the person's other calendars.
 - Times use the clinic's time zone (**Opções da conta → Dados da clínica**).
+- Changes coming from Google are in the audit trail as "Name (Google Agenda)".
 
 To enable it on the server:
 

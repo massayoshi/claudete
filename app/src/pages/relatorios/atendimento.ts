@@ -38,8 +38,8 @@ export const relAtendimento: ReportDef[] = [
       const rows: Row[] = lista.map((a) => ({
         data: a.data,
         hora: a.hora,
-        nome: l.pacNome(a.pacienteId),
-        fone: fone(l.pac.get(a.pacienteId)),
+        nome: a.pacienteId ? l.pacNome(a.pacienteId) : "Paciente a definir",
+        fone: fone(l.pac.get(a.pacienteId ?? "")),
         prestador: l.prestNome(a.prestadorId),
         duracao: a.duracao,
         status: STATUS_AGENDA[a.status]?.label ?? a.status,
@@ -84,7 +84,7 @@ export const relAtendimento: ReportDef[] = [
       const atendidos = db.agendamentos.filter(
         (a) => a.status === "atendido" && inPeriod(a.data, f) && (!f.prestadorId || a.prestadorId === f.prestadorId),
       )
-      const g = groupBy(atendidos, (a) => a.pacienteId)
+      const g = groupBy(atendidos, (a) => a.pacienteId ?? "")
       const rows: Row[] = []
       for (const [pid, ags] of g) {
         if (temAgendamentoFuturo(db, pid, hoje)) continue

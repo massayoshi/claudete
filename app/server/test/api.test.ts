@@ -37,7 +37,7 @@ function fakeGateway(): Gateway & { created: string[] } {
 test("PostgreSQL API: auth, data, users, payments", async () => {
   const pg = new PGlite()
   const db = pg as unknown as Queryable
-  assert.deepEqual(await migrate(db), ["001_init.sql", "002_recursos.sql", "003_google_agenda.sql"])
+  assert.deepEqual(await migrate(db), ["001_init.sql", "002_recursos.sql", "003_google_agenda.sql", "004_google_agenda_volta.sql"])
   assert.deepEqual(await migrate(db), [], "migrations are idempotent")
 
   const gateway = fakeGateway()

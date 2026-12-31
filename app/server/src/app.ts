@@ -305,6 +305,14 @@ export async function buildApp(opts: AppOptions) {
 
     priv.get("/api/data", async () => snapshot())
 
+    /** Appointments from a date on, to keep open screens up to date with changes made elsewhere. */
+    priv.get("/api/agendamentos", async (req) => {
+      const { desde } = req.query as { desde?: unknown }
+      if (typeof desde !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(desde)) throw new HttpError(400, "Data inválida.")
+      const r = await db.query<Record<string, unknown>>("SELECT * FROM agendamentos WHERE data >= $1 ORDER BY id", [desde])
+      return r.rows.map((row) => rowToItem(COLLECTIONS.agendamentos, row))
+    })
+
     priv.put("/api/conta", async (req) => {
       if (!req.user!.admin) {
         // Non-admins may only change schedule preferences.

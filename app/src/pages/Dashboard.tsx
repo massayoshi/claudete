@@ -31,7 +31,7 @@ import {
   StatusPill,
 } from "@/components/common"
 import { BarChart, DonutChart, HBarChart, LineChart } from "@/components/charts"
-import { STATUS_AGENDA } from "@/lib/agenda"
+import { STATUS_AGENDA, nomeNaAgenda } from "@/lib/agenda"
 import { toISODate, todayISO, useDB, type Aviso, type DB, type StatusAgenda } from "@/lib/db"
 import { dateBR, longDateBR, money, parseISO } from "@/lib/format"
 import { navigate } from "@/lib/router"
@@ -212,13 +212,13 @@ function AbaAvisos({ db, hoje }: { db: DB; hoje: string }) {
                     <li key={a.id}>
                       <button
                         type="button"
-                        onClick={() => a.pacienteId && navigate("/app/pacientes/" + a.pacienteId)}
+                        onClick={() => navigate(a.pacienteId ? "/app/pacientes/" + a.pacienteId : "/app/agenda?data=" + a.data)}
                         className="flex w-full items-center gap-4 px-5 py-3 text-left transition-colors hover:bg-muted"
                       >
                         <span className="w-11 font-medium text-foreground tabular-nums">{a.hora}</span>
                         <span className="h-6 w-1 rounded-full" style={{ background: pr?.cor ?? "#ccc" }} />
                         <span className="min-w-0 flex-1">
-                          <span className="block font-medium wrap-anywhere" title={pac(a.pacienteId)?.nome}>{nomeCurto(a.pacienteId)}</span>
+                          <span className="block font-medium wrap-anywhere" title={pac(a.pacienteId)?.nome}>{nomeNaAgenda(a, nomeCurto(a.pacienteId))}</span>
                           <span className="block text-xs text-muted-foreground">{pr?.apelido}</span>
                         </span>
                         <StatusPill tone={st.tone}>{st.label}</StatusPill>

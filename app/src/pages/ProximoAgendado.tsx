@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/dialog"
 import { EmptyState, StatusPill } from "@/components/common"
 import { nomesCurtos } from "@/pages/paciente/util"
-import { STATUS_AGENDA } from "@/lib/agenda"
+import { STATUS_AGENDA, nomeNaAgenda } from "@/lib/agenda"
 import { todayISO, useDB } from "@/lib/db"
 import { dateBR, fromMinutes, toMinutes, weekdayBR } from "@/lib/format"
 import { navigate } from "@/lib/router"
@@ -72,7 +72,7 @@ export function ProximoAgendadoDialog({ open, onOpenChange }: { open: boolean; o
         ) : (
           <ul className="flex flex-col gap-2">
             {proximos.map((a, i) => {
-              const p = pac(a.pacienteId)
+              const p = pac(a.pacienteId ?? "")
               const pr = prest(a.prestadorId)
               const st = STATUS_AGENDA[a.status]
               const first = i === 0
@@ -97,7 +97,7 @@ export function ProximoAgendadoDialog({ open, onOpenChange }: { open: boolean; o
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="text-sm font-semibold wrap-anywhere" title={p?.nome}>
-                        {nomeCurto(a.pacienteId)}
+                        {nomeNaAgenda(a, nomeCurto(a.pacienteId))}
                       </div>
                       <div className="flex items-center gap-1.5 text-sm wrap-anywhere text-muted-foreground">
                         <span className="size-2 shrink-0 rounded-full" style={{ background: pr?.cor ?? "#ccc" }} />
