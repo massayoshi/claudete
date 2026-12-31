@@ -7,6 +7,8 @@ import { Input } from "@/components/ui/input"
 import { EmptyState, Field, PageHeader, PrestadorSelect, SimpleSelect } from "@/components/common"
 import { updateDB, useDB, type Conta, type Usuario } from "@/lib/db"
 import { useSession } from "@/lib/auth"
+import { backend } from "@/lib/api"
+import { GoogleAgendaCard } from "@/components/GoogleAgendaCard"
 
 const DURACOES = [10, 15, 20, 30, 40, 45, 60].map((n) => ({ value: String(n), label: `${n} minutos` }))
 const NENHUM = "todos" // PrestadorSelect's "allLabel" value, used here as "no linked provider"
@@ -29,6 +31,8 @@ export default function Preferencias() {
 function PreferenciasForm({ user, conta }: { user: Usuario; conta: Conta }) {
   const [nome, setNome] = React.useState(user.nome)
   const [prestadorId, setPrestadorId] = React.useState(user.prestadorId ?? NENHUM)
+  // With the server, the link decides whose appointments the user gets in Google Calendar.
+  const podeVincular = user.admin || !backend.enabled
   const [duracao, setDuracao] = React.useState(String(conta.duracaoPadrao || 30))
   const [horaInicio, setHoraInicio] = React.useState(conta.horaInicio || "08:00")
   const [horaFim, setHoraFim] = React.useState(conta.horaFim || "18:00")
@@ -84,9 +88,10 @@ function PreferenciasForm({ user, conta }: { user: Usuario; conta: Conta }) {
               <Input id="pref-login" value={user.login} readOnly disabled />
             </Field>
             <Field label="Profissional vinculado" htmlFor="pref-prest">
-              <PrestadorSelect id="pref-prest" value={prestadorId} onChange={(v) => setPrestadorId(v || NENHUM)} allLabel="Nenhum" />
+              <PrestadorSelect id="pref-prest" value={prestadorId} onChange={(v) => setPrestadorId(v || NENHUM)} allLabel="Nenhum" disabled={!podeVincular} />
               <span className="text-xs text-muted-foreground">
                 Usado como profissional padrão na agenda e nos documentos.
+                {!podeVincular && " Só um administrador pode alterar."}
               </span>
             </Field>
           </CardContent>
@@ -127,6 +132,8 @@ function PreferenciasForm({ user, conta }: { user: Usuario; conta: Conta }) {
             </Field>
           </CardContent>
         </Card>
+
+        {backend.google && <GoogleAgendaCard temPrestador={!!user.prestadorId} />}
       </div>
     </form>
   )

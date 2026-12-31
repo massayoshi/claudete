@@ -486,6 +486,8 @@ export interface Conta {
   horaInicio: string
   horaFim: string
   prazoRetornoDias: number
+  /** IANA time zone of the schedule (default America/Sao_Paulo); used by Google Calendar. */
+  fusoHorario?: string
 }
 
 export interface DB {

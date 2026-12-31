@@ -14,6 +14,7 @@ import {
   ItemMovel,
   ListaMovel,
   PageHeader,
+  PrestadorSelect,
   SimpleSelect,
   StatusPill,
 } from "@/components/common"
@@ -43,6 +44,13 @@ function senhaTemporaria() {
   return Array.from(buf, (n) => chars[n % chars.length]).join("")
 }
 
+const FUSOS = [
+  { value: "America/Noronha", label: "Fernando de Noronha (GMT-2)" },
+  { value: "America/Sao_Paulo", label: "Brasília (GMT-3)" },
+  { value: "America/Manaus", label: "Amazonas, MT, MS, RO, RR (GMT-4)" },
+  { value: "America/Rio_Branco", label: "Acre (GMT-5)" },
+]
+
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 export default function OpcoesConta() {
@@ -71,6 +79,7 @@ function DadosClinica({ conta }: { conta: Conta }) {
     telefone: conta.telefone ?? "",
     endereco: conta.endereco ?? "",
     cidade: conta.cidade ?? "",
+    fusoHorario: conta.fusoHorario ?? "America/Sao_Paulo",
   })
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value })
 
@@ -88,6 +97,7 @@ function DadosClinica({ conta }: { conta: Conta }) {
         telefone: opt(f.telefone),
         endereco: opt(f.endereco),
         cidade: opt(f.cidade),
+        fusoHorario: f.fusoHorario,
       },
     }))
     toast.success("Dados da clínica salvos.")
@@ -123,6 +133,9 @@ function DadosClinica({ conta }: { conta: Conta }) {
           <Field label="Cidade" htmlFor="cl-cid">
             <Input id="cl-cid" value={f.cidade} onChange={set("cidade")} />
           </Field>
+          <Field label="Fuso horário" htmlFor="cl-fuso">
+            <SimpleSelect id="cl-fuso" value={f.fusoHorario} onChange={(v) => v && setF({ ...f, fusoHorario: v })} options={FUSOS} />
+          </Field>
         </CardContent>
       </form>
     </Card>
@@ -150,6 +163,11 @@ function Usuarios({ usuarios, perfis, meId }: { usuarios: Usuario[]; perfis: Per
     }
     upsert("usuarios", { ...u, perfilId: v })
     toast.success(`Perfil de ${u.nome} alterado para ${perfis.find((p) => p.id === v)?.nome ?? "—"}.`)
+  }
+
+  function vincular(u: Usuario, v: string) {
+    upsert("usuarios", { ...u, prestadorId: v && v !== "todos" ? v : undefined })
+    toast.success(`Profissional vinculado a ${u.nome} alterado.`)
   }
   const [salvando, setSalvando] = React.useState(false)
   const [reset, setReset] = React.useState<{ user: Usuario; temp?: string } | null>(null)
@@ -255,6 +273,10 @@ function Usuarios({ usuarios, perfis, meId }: { usuarios: Usuario[]; perfis: Per
       />
     )
 
+  const prestador = (u: Usuario) => (
+    <PrestadorSelect value={u.prestadorId ?? "todos"} onChange={(v) => vincular(u, v)} allLabel="Nenhum" className="h-7 w-full text-sm" />
+  )
+
   return (
     <Card className="order-last min-w-0 lg:col-span-2">
       <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2">
@@ -277,6 +299,7 @@ function Usuarios({ usuarios, perfis, meId }: { usuarios: Usuario[]; perfis: Per
                   <TableHead>Login</TableHead>
                   <TableHead className="text-center">Admin</TableHead>
                   <TableHead>Perfil</TableHead>
+                  <TableHead>Profissional vinculado</TableHead>
                   <TableHead className="pr-4 text-right">Ações</TableHead>
                 </TableRow>
               </TableHeader>
@@ -304,6 +327,7 @@ function Usuarios({ usuarios, perfis, meId }: { usuarios: Usuario[]; perfis: Per
                         </span>
                       </TableCell>
                       <TableCell className="min-w-[150px]">{perfil(u)}</TableCell>
+                      <TableCell className="min-w-[150px]">{prestador(u)}</TableCell>
                       <TableCell className="pr-4">{acoes(u)}</TableCell>
                     </TableRow>
                   )
@@ -326,6 +350,8 @@ function Usuarios({ usuarios, perfis, meId }: { usuarios: Usuario[]; perfis: Per
                         Administrador
                       </label>
                       {!u.admin && perfil(u)}
+                      <span className="mt-2 block">Profissional vinculado</span>
+                      {prestador(u)}
                     </>
                   }
                   status={

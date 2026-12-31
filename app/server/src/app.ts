@@ -4,11 +4,13 @@ import bcrypt from "bcryptjs"
 import Fastify, { type FastifyReply, type FastifyRequest } from "fastify"
 import type { Queryable } from "./db.ts"
 import { GatewayError, type Gateway, type RemoteStatus } from "./gateway.ts"
+import { GoogleError, type GoogleAgenda } from "./google.ts"
 import { COLLECTIONS, ORDER, itemToValues, rowToItem, snake, upsertSQL } from "./schema.ts"
 
 export interface AppOptions {
   db: Queryable
   gateway?: Gateway | null
+  google?: GoogleAgenda | null
   /** Folder with the built front end (index.html); omitted in tests. */
   staticDir?: string
   logger?: boolean
@@ -43,12 +45,14 @@ class HttpError extends Error {
 export async function buildApp(opts: AppOptions) {
   const { db } = opts
   const gateway = opts.gateway ?? null
+  const google = opts.google ?? null
   const sessionDays = opts.sessionDays ?? 30
   const app = Fastify({ logger: opts.logger ?? false, bodyLimit: 5 * 1024 * 1024, trustProxy: true })
 
   app.setErrorHandler((err: Error & { status?: number; statusCode?: number; code?: string }, req, reply) => {
     if (err instanceof HttpError) return reply.code(err.status).send({ msg: err.message })
     if (err instanceof GatewayError) return reply.code(502).send({ msg: err.message })
+    if (err instanceof GoogleError) return reply.code(err.status === 400 ? 400 : 502).send({ msg: err.message })
     if (err.statusCode && err.statusCode < 500) return reply.code(err.statusCode).send({ msg: err.message })
     // PostgreSQL constraint errors: report as bad requests with a readable message.
     if (typeof err.code === "string" && /^(23|22)/.test(err.code)) {
@@ -123,7 +127,7 @@ export async function buildApp(opts: AppOptions) {
 
   /* ------------------------------------------------------------- public */
 
-  app.get("/api/health", async () => ({ ok: true, app: "claudete", version: 1, gateway: gateway?.name ?? null }))
+  app.get("/api/health", async () => ({ ok: true, app: "claudete", version: 1, gateway: gateway?.name ?? null, google: !!google }))
 
   app.post("/api/auth/login", async (req) => {
     const b = (req.body ?? {}) as { login?: string; senhaHash?: string }
@@ -208,6 +212,18 @@ export async function buildApp(opts: AppOptions) {
     return reply.send({ received: true })
   })
 
+  /**
+   * Google sends the person back here. The code goes on to the site in the URL fragment, and
+   * the signed-in page finishes the connection (POST /api/google/finish).
+   */
+  app.get("/api/google/callback", async (req, reply) => {
+    const q = req.query as { code?: unknown; state?: unknown }
+    const p = new URLSearchParams(
+      typeof q.code === "string" && typeof q.state === "string" ? { gcode: q.code, gstate: q.state } : { gerro: "1" },
+    )
+    return reply.header("cache-control", "no-store").header("referrer-policy", "no-referrer").redirect("/#/app/preferencias?" + p)
+  })
+
   /** Updates a charge from the provider's status; settles its receivable when paid. */
   async function applyRemoteStatus(st: RemoteStatus): Promise<string | null> {
     const r = await db.query<{ id: string; conta_receber_id: string | null }>(
@@ -253,6 +269,38 @@ export async function buildApp(opts: AppOptions) {
       }
       await db.query("UPDATE usuarios SET senha_hash = $2, senha_temporaria = false WHERE id = $1", [req.user!.id, await bcrypt.hash(nova, 12)])
       return { ok: true }
+    })
+
+    /* ------------------------------------------- Google Calendar */
+
+    function needGoogle(): GoogleAgenda {
+      if (!google) throw new HttpError(400, "A integração com o Google Agenda não está configurada no servidor.")
+      return google
+    }
+
+    priv.get("/api/google", async (req) => needGoogle().status(req.user!.id))
+
+    priv.post("/api/google/connect", async (req) => ({ url: await needGoogle().connectUrl(req.user!.id) }))
+
+    priv.post("/api/google/finish", async (req) => {
+      const b = (req.body ?? {}) as { code?: unknown; state?: unknown }
+      if (typeof b.code !== "string" || typeof b.state !== "string") throw new HttpError(400, "Pedido de conexão inválido.")
+      await needGoogle().connect(req.user!.id, b.code, b.state)
+      needGoogle().changed()
+      return needGoogle().status(req.user!.id)
+    })
+
+    priv.delete("/api/google", async (req) => {
+      await needGoogle().disconnect(req.user!.id)
+      return { conectado: false }
+    })
+
+    // Data that shows in the calendars changed. (Reads and failed requests don't get here.)
+    priv.addHook("onResponse", async (req, reply) => {
+      if (google && (req.method === "PUT" || req.method === "DELETE") && reply.statusCode < 300) {
+        const col = (req.params as { col?: string }).col
+        if (req.url === "/api/conta" || (col && ["agendamentos", "pacientes", "usuarios"].includes(col))) google.changed()
+      }
     })
 
     priv.get("/api/data", async () => snapshot())
@@ -301,6 +349,7 @@ export async function buildApp(opts: AppOptions) {
         if (id === req.user!.id) throw new HttpError(400, "Você não pode excluir o próprio usuário.")
         const admins = await db.query<{ n: string }>("SELECT count(*) AS n FROM usuarios WHERE admin AND id <> $1", [id])
         if (Number(admins.rows[0].n) === 0) throw new HttpError(400, "Mantenha pelo menos um administrador.")
+        await google?.disconnect(id)
       }
       await db.query(`DELETE FROM ${def.table} WHERE id = $1`, [id])
       return { ok: true }
@@ -311,9 +360,13 @@ export async function buildApp(opts: AppOptions) {
       const def = COLLECTIONS.usuarios
       const existing = (await db.query<Record<string, unknown>>("SELECT * FROM usuarios WHERE id = $1", [item.id])).rows[0]
       if (!me.admin) {
-        // A regular user may edit only their own name and linked provider.
+        // A regular user may edit only their own name. The linked provider decides whose
+        // appointments go to their Google calendar, so only an administrator changes it.
         if (!existing || item.id !== me.id) throw new HttpError(403, "Apenas administradores podem gerenciar usuários.")
-        await db.query("UPDATE usuarios SET nome = $2, prestador_id = $3 WHERE id = $1", [me.id, String(item.nome ?? existing.nome), (item.prestadorId as string) ?? null])
+        if ((item.prestadorId || null) !== (existing.prestador_id || null)) {
+          throw new HttpError(403, "Apenas administradores podem alterar o profissional vinculado.")
+        }
+        await db.query("UPDATE usuarios SET nome = $2 WHERE id = $1", [me.id, String(item.nome ?? existing.nome)])
         return { ok: true }
       }
       if (existing && item.id === me.id && item.admin === false) throw new HttpError(400, "Você não pode remover seu próprio acesso de administrador.")

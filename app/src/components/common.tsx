@@ -119,7 +119,7 @@ export function SimpleSelect({
 }
 
 /** Provider (dentist) picker. */
-export function PrestadorSelect(props: { value: string; onChange: (v: string) => void; id?: string; className?: string; allLabel?: string }) {
+export function PrestadorSelect(props: { value: string; onChange: (v: string) => void; id?: string; className?: string; allLabel?: string; disabled?: boolean }) {
   const db = useDB()
   const options: Option[] = db.prestadores
     .filter((p) => p.ativo || p.id === props.value)

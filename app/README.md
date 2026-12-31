@@ -83,6 +83,29 @@ Demo sign-in in this mode: `demo@clinica.com` / `demo1234`. Quick render check o
 - With the server, every charge also has a public page for the patient (`/#/pagar/<id>`) with the
   QR code and the payment button; send it by WhatsApp from the charge.
 
+## Google Calendar
+
+Dentists can see their appointments on their own devices: **Preferências → Conectar Google Agenda**
+creates a "Claudete" calendar in their Google account and keeps it up to date. For now it is one
+way: changes made in Google do not come back to Claudete.
+
+- Which appointments: the ones of the provider linked to the user, set by an administrator in
+  **Opções da conta → Usuários**. Cancelled ones are removed; past ones are not sent.
+- What is sent: the patient's preferred or first name and the time, nothing else. The permission
+  requested gives no access to the person's other calendars.
+- Times use the clinic's time zone (**Opções da conta → Dados da clínica**).
+
+To enable it on the server:
+
+1. In [Google Cloud](https://console.cloud.google.com), create a project, enable the **Google
+   Calendar API** and set up the OAuth consent screen with the scopes `openid`, `email` and
+   `https://www.googleapis.com/auth/calendar.app.created`. While the app is in *Testing*, add each
+   dentist as a test user; Google then makes them reconnect every 7 days, so publish it for real use.
+2. Create an OAuth client of type **Web application** with the redirect URI
+   `https://YOUR-DOMAIN/api/google/callback` (for local tests, `http://localhost:3000/api/google/callback`).
+3. Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_TOKEN_KEY` and `PUBLIC_URL`
+   (see `server/.env.example`) and restart.
+
 ## Data and backups
 
 - With the server: back up PostgreSQL (`pg_dump`). Passwords are stored as bcrypt; sessions are
@@ -99,5 +122,6 @@ Demo sign-in in this mode: `demo@clinica.com` / `demo1234`. Quick render check o
 - `src/lib/db.ts` — data types and the store; `src/lib/sync.ts` sends changes to the server
 - `src/lib/pix.ts` — Pix "copia e cola" (BR Code) generator
 - `server/migrations/` — PostgreSQL schema; `server/src/schema.ts` — how screens map to tables
-- `server/src/app.ts` — API routes; `server/src/gateway.ts` — payment providers
+- `server/src/app.ts` — API routes; `server/src/gateway.ts` — payment providers;
+  `server/src/google.ts` — Google Calendar
 - `src/index.css` — theme colours, font and corner radius
