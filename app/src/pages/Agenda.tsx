@@ -38,7 +38,7 @@ import {
   SimpleSelect,
   StatusPill,
 } from "@/components/common"
-import { STATUS_AGENDA, conflita } from "@/lib/agenda"
+import { STATUS_AGENDA, conflita, nomeNaAgenda } from "@/lib/agenda"
 import { remove, toISODate, todayISO, uid, upsert, useDB, type Agendamento, type Prestador, type StatusAgenda } from "@/lib/db"
 import { dateBR, fromMinutes, longDateBR, parseISO, toMinutes, weekdayBR } from "@/lib/format"
 import { useMediaQuery } from "@/lib/media"
@@ -137,6 +137,8 @@ function writeLS(key: string, v: string) {
 type Draft = {
   id: string
   novo: boolean
+  /** Saved without a patient (created in Google Calendar). */
+  semPaciente?: boolean
   pacienteId: string
   prestadorId: string
   data: string
@@ -306,7 +308,8 @@ export default function Agenda() {
     setDraft({
       id: a.id,
       novo: false,
-      pacienteId: a.pacienteId,
+      pacienteId: a.pacienteId ?? "",
+      semPaciente: !a.pacienteId,
       prestadorId: a.prestadorId,
       data: a.data,
       hora: a.hora,
@@ -588,8 +591,8 @@ function ColunaGrade({
         const pr = prestMap.get(a.prestadorId)
         const cor = pr?.cor ?? "#999999"
         const st = STATUS_AGENDA[a.status]
-        const pac = pacMap.get(a.pacienteId)
-        const nome = pac?.nome ?? "Paciente removido"
+        const pac = pacMap.get(a.pacienteId ?? "")
+        const nome = nomeNaAgenda(a, pac?.nome)
         const fim = fromMinutes(ini + a.duracao)
         const compacto = h < 44
         // The status is a pill on wide cards, a line of its own on medium ones and a dot on narrow or short ones.
@@ -746,7 +749,7 @@ function ListaSemana({
                         <span className="h-8 w-1 shrink-0 rounded-full" style={{ background: pr?.cor ?? "#ccc" }} />
                         <span className="min-w-0 flex-1">
                           <span className={cn("block text-sm wrap-anywhere", a.status === "desmarcado" && "line-through")}>
-                            {pacMap.get(a.pacienteId)?.curto ?? "Paciente removido"}
+                            {nomeNaAgenda(a, pacMap.get(a.pacienteId ?? "")?.curto)}
                           </span>
                           <span className="block truncate text-xs text-muted-foreground">
                             {pr?.apelido || pr?.nome || "Sem profissional"} · {a.duracao} min
@@ -822,7 +825,8 @@ function AgendamentoDialog({ draft, onClose }: { draft: Draft | null; onClose: (
   const salvar = (statusOverride?: StatusAgenda) => {
     const status = statusOverride ?? f.status
     const errs: Erros = {}
-    if (!f.pacienteId) errs.pacienteId = "Selecione o paciente."
+    // Created in Google: may be moved or cancelled before the patient is chosen, but not attended.
+    if (!f.pacienteId && (!f.semPaciente || status === "atendido")) errs.pacienteId = "Selecione o paciente."
     if (!f.prestadorId) errs.prestadorId = "Selecione o profissional."
     if (!validISO(f.data)) errs.data = "Informe a data."
     if (!horaOk) errs.hora = "Informe o horário."
@@ -839,7 +843,7 @@ function AgendamentoDialog({ draft, onClose }: { draft: Draft | null; onClose: (
     }
     const item: Agendamento = {
       id: f.id,
-      pacienteId: f.pacienteId,
+      pacienteId: f.pacienteId || undefined,
       prestadorId: f.prestadorId,
       data: f.data,
       hora: f.hora,

@@ -100,8 +100,9 @@ export function GoogleAgendaCard({ temPrestador }: { temPrestador: boolean }) {
           <CalendarSync className="size-4 text-primary" /> Google Agenda
         </CardTitle>
         <CardDescription className="text-sm">
-          Veja suas consultas no celular, em uma agenda "Claudete" na sua conta Google. Só o primeiro nome (ou o nome preferido) do
-          paciente e o horário são enviados. Alterações feitas no Google ainda não voltam para o Claudete.
+          Veja, marque, remarque e desmarque consultas pelo celular, em uma agenda "Claudete" na sua conta Google. Só o primeiro nome (ou
+          o nome preferido) do paciente e o horário são enviados. Eventos criados nessa agenda viram consultas com "paciente a definir";
+          eventos repetidos ou de dia inteiro são ignorados.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col items-start gap-3 text-sm">
@@ -139,7 +140,7 @@ export function GoogleAgendaCard({ temPrestador }: { temPrestador: boolean }) {
           <DialogHeader>
             <DialogTitle>Desconectar o Google Agenda?</DialogTitle>
             <DialogDescription>
-              Novas consultas deixam de ser enviadas. A agenda "Claudete" continua na sua conta Google; se quiser, exclua-a por lá.
+              As consultas deixam de ser sincronizadas. A agenda "Claudete" continua na sua conta Google; se quiser, exclua-a por lá.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

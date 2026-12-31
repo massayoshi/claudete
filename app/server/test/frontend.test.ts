@@ -96,6 +96,31 @@ test("front end data layer ↔ server ↔ PostgreSQL", { skip: !existsSync(bundl
     assert.equal(server.pacientes.length, 0)
     assert.equal(server.anamneses.length, 0)
 
+    // schedule changed elsewhere (Google Calendar, another computer): comes in, and is not sent back
+    const hoje = new Date().toISOString().slice(0, 10)
+    fe.upsert("prestadores", { id: "d1", nome: "Dra", apelido: "Dra", cor: "#000", ativo: true })
+    fe.upsert("agendamentos", { id: "ag1", pacienteId: "p9", prestadorId: "d1", data: hoje, hora: "09:00", duracao: 30, status: "agendado" })
+    await fe.flushSync()
+    await pg.query("UPDATE agendamentos SET hora = '15:00' WHERE id = 'ag1'")
+    await pg.query("INSERT INTO agendamentos (id, prestador_id, data, hora, duracao) VALUES ('ag2', 'd1', $1, '16:00', 30)", [hoje])
+    await fe.refreshAgenda()
+    const horas = () => fe.getDB().agendamentos.map((a: { hora: string }) => a.hora).sort()
+    assert.deepEqual(horas(), ["15:00", "16:00"])
+    const estavel = fe.getDB()
+    await fe.refreshAgenda()
+    assert.equal(fe.getDB(), estavel, "nothing changed, nothing redrawn")
+    // an edit made while the answer is on its way is not undone
+    const lendo = fe.refreshAgenda()
+    fe.upsert("agendamentos", { ...fe.getDB().agendamentos.find((a: { id: string }) => a.id === "ag1"), hora: "17:00" })
+    await lendo
+    await fe.flushSync()
+    assert.deepEqual(horas(), ["16:00", "17:00"])
+    // a new patient registered elsewhere comes along with the appointment
+    await pg.query("INSERT INTO pacientes (id, nome) VALUES ('px', 'Nova')")
+    await pg.query("UPDATE agendamentos SET paciente_id = 'px' WHERE id = 'ag2'")
+    await fe.refreshAgenda()
+    assert.ok(fe.getDB().pacientes.some((p: { id: string }) => p.id === "px"))
+
     // settings and password change
     fe.updateDB((db: { conta: object }) => ({ ...db, conta: { ...db.conta, pixChave: "+5511999998888" } }))
     await fe.flushSync()

@@ -68,7 +68,8 @@ export type StatusAgenda = "agendado" | "confirmado" | "atendido" | "faltou" | "
 
 export interface Agendamento {
   id: ID
-  pacienteId: ID
+  /** Missing when created in Google Calendar and no patient was chosen yet. */
+  pacienteId?: ID
   prestadorId: ID
   data: string // YYYY-MM-DD
   hora: string // HH:mm
@@ -891,6 +892,14 @@ export function enterRemoteMode() {
 export function applyRemoteSnapshot(snap: Partial<DB>) {
   const base = emptyDB()
   state = { ...base, ...snap, conta: { ...base.conta, ...(snap.conta ?? {}) }, version: 1 } as DB
+  notify()
+}
+
+/** Replace the appointments from a date on with the server's, without sending them back. */
+export function applyRemoteAgenda(desde: string, itens: Agendamento[]) {
+  const antigos = state.agendamentos.filter((a) => a.data < desde)
+  const ids = new Set(itens.map((a) => a.id)) // one may have moved from before the date to after it
+  state = { ...state, agendamentos: [...antigos.filter((a) => !ids.has(a.id)), ...itens] }
   notify()
 }
 
