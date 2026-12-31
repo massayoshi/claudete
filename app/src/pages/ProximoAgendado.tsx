@@ -1,0 +1,134 @@
+import { CalendarClock, CalendarDays, UserRound } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import { EmptyState, StatusPill } from "@/components/common"
+import { STATUS_AGENDA } from "@/lib/agenda"
+import { todayISO, useDB } from "@/lib/db"
+import { dateBR, fromMinutes, toMinutes, weekdayBR } from "@/lib/format"
+import { navigate } from "@/lib/router"
+import { cn } from "@/lib/utils"
+
+const LIMITE = 8
+
+function quando(data: string, hoje: string, amanha: string) {
+  if (data === hoje) return "Hoje"
+  if (data === amanha) return "Amanhã"
+  const wd = weekdayBR(data, "short").replace(".", "")
+  return `${wd.charAt(0).toUpperCase()}${wd.slice(1)}, ${dateBR(data)}`
+}
+
+export function ProximoAgendadoDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
+  const db = useDB()
+  const hoje = todayISO()
+  const amanha = todayISO(1)
+  const now = new Date()
+  const agora = fromMinutes(now.getHours() * 60 + now.getMinutes())
+
+  const proximos = open
+    ? db.agendamentos
+        .filter((a) => a.status === "agendado" || a.status === "confirmado")
+        .filter((a) => a.data > hoje || (a.data === hoje && a.hora >= agora))
+        .sort((a, b) => a.data.localeCompare(b.data) || a.hora.localeCompare(b.hora))
+        .slice(0, LIMITE)
+    : []
+
+  const pac = (id: string) => db.pacientes.find((p) => p.id === id)
+  const prest = (id: string) => db.prestadores.find((p) => p.id === id)
+
+  const ir = (path: string) => {
+    onOpenChange(false)
+    navigate(path)
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2 text-[15px] font-bold">
+            <CalendarClock className="size-5 text-primary" /> Próximos agendados
+          </DialogTitle>
+          <DialogDescription className="text-[12px]">
+            A partir de agora ({agora}), até {LIMITE} atendimentos agendados ou confirmados.
+          </DialogDescription>
+        </DialogHeader>
+
+        {proximos.length === 0 ? (
+          <EmptyState text="Nenhum atendimento futuro agendado.">
+            <Button size="sm" variant="outline" onClick={() => ir("/app/agenda")}>
+              <CalendarDays /> Abrir agenda
+            </Button>
+          </EmptyState>
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {proximos.map((a, i) => {
+              const p = pac(a.pacienteId)
+              const pr = prest(a.prestadorId)
+              const st = STATUS_AGENDA[a.status]
+              const first = i === 0
+              const fim = fromMinutes(toMinutes(a.hora) + a.duracao)
+              return (
+                <li
+                  key={a.id}
+                  className={cn(
+                    "flex flex-col gap-2 rounded-[3px] border border-l-4 bg-background p-3 sm:flex-row sm:items-center",
+                    first && "border-primary bg-primary/5 ring-1 ring-primary/30",
+                  )}
+                  style={{ borderLeftColor: pr?.cor ?? "#ccc" }}
+                >
+                  <div className="flex min-w-0 flex-1 items-start gap-3">
+                    <div className="w-[88px] shrink-0">
+                      <div className={cn("text-[11px] text-muted-foreground", first && "font-bold text-primary")}>
+                        {first ? "Próximo · " : ""}
+                        {quando(a.data, hoje, amanha)}
+                      </div>
+                      <div className={cn("font-bold text-foreground", first ? "text-[18px]" : "text-[14px]")}>{a.hora}</div>
+                      <div className="text-[11px] text-muted-foreground">até {fim}</div>
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className={cn("truncate font-bold", first ? "text-[14px]" : "text-[13px]")}>
+                        {p?.nome ?? "Paciente removido"}
+                      </div>
+                      <div className="flex items-center gap-1.5 truncate text-[12px] text-muted-foreground">
+                        <span className="size-2 shrink-0 rounded-full" style={{ background: pr?.cor ?? "#ccc" }} />
+                        {pr?.apelido || pr?.nome || "Profissional removido"}
+                      </div>
+                      <div className="mt-1">
+                        <StatusPill tone={st.tone}>{st.label}</StatusPill>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 gap-2 sm:flex-col">
+                    <Button
+                      size="sm"
+                      variant={first ? "default" : "outline"}
+                      disabled={!p}
+                      onClick={() => ir("/app/pacientes/" + a.pacienteId)}
+                      className="flex-1"
+                    >
+                      <UserRound /> Paciente
+                    </Button>
+                    <Button size="sm" variant="outline" onClick={() => ir("/app/agenda?data=" + a.data)} className="flex-1">
+                      <CalendarDays /> Agenda
+                    </Button>
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+
+        <DialogFooter>
+          <DialogClose render={<Button variant="outline">Fechar</Button>} />
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
