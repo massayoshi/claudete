@@ -37,7 +37,7 @@ function fakeGateway(): Gateway & { created: string[] } {
 test("PostgreSQL API: auth, data, users, payments", async () => {
   const pg = new PGlite()
   const db = pg as unknown as Queryable
-  assert.deepEqual(await migrate(db), ["001_init.sql", "002_recursos.sql"])
+  assert.deepEqual(await migrate(db), ["001_init.sql", "002_recursos.sql", "003_google_agenda.sql"])
   assert.deepEqual(await migrate(db), [], "migrations are idempotent")
 
   const gateway = fakeGateway()
@@ -160,6 +160,13 @@ test("PostgreSQL API: auth, data, users, payments", async () => {
   await call("PUT", "/api/c/usuarios/u2", { ...u2, nome: "Beatriz", senhaHash: "" }, token)
   assert.equal((await call("POST", "/api/auth/login", { login: "bia@clinica.com", senhaHash: pw("novasenha") })).status, 200)
   assert.equal((await call("DELETE", `/api/c/usuarios/${reg.json.userId}`, undefined, token)).status, 400, "can't delete yourself")
+
+  // only an admin changes the linked provider; the user can still rename themselves
+  const bia = { ...u2, nome: "Bia S.", senhaHash: "" }
+  assert.equal((await call("PUT", "/api/c/usuarios/u2", { ...bia, prestadorId: "d1" }, t2)).status, 403)
+  assert.equal((await call("PUT", "/api/c/usuarios/u2", bia, t2)).status, 200)
+  assert.equal((await call("PUT", "/api/c/usuarios/u2", { ...bia, prestadorId: "d1" }, token)).status, 200)
+  assert.equal((await call("PUT", "/api/c/usuarios/u2", bia, t2)).status, 403, "nor remove it")
 
   // logout ends the session
   await call("POST", "/api/auth/logout", undefined, t2)

@@ -11,9 +11,11 @@ export interface BackendInfo {
   enabled: boolean
   /** Payment provider configured on the server ("asaas"), if any. */
   gateway: string | null
+  /** The server can connect users to Google Calendar. */
+  google: boolean
 }
 
-export const backend: BackendInfo = { enabled: false, gateway: null }
+export const backend: BackendInfo = { enabled: false, gateway: null, google: false }
 
 export class ApiError extends Error {
   status: number
@@ -56,10 +58,11 @@ export async function detectBackend(timeoutMs = 2500): Promise<boolean> {
   try {
     const r = await fetch(BASE + "/api/health", { cache: "no-store", signal: ctrl.signal })
     if (!r.ok || !(r.headers.get("content-type") ?? "").includes("json")) return false
-    const j = (await r.json()) as { app?: string; gateway?: string | null }
+    const j = (await r.json()) as { app?: string; gateway?: string | null; google?: boolean }
     if (j.app !== "claudete") return false
     backend.enabled = true
     backend.gateway = j.gateway ?? null
+    backend.google = j.google ?? false
     return true
   } catch {
     return false
