@@ -13,9 +13,10 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { ConfirmDelete, EmptyState, Field, PageHeader, SimpleSelect, StatTile } from "@/components/common"
+import { ConfirmDelete, EmptyState, Field, ItemMovel, ListaMovel, PageHeader, SimpleSelect, StatTile } from "@/components/common"
 import { remove, todayISO, uid, updateDB, upsert, useDB, type ContaPagar } from "@/lib/db"
 import { dateBR, matches, money, parseMoney } from "@/lib/format"
+import { cn } from "@/lib/utils"
 import {
   BaixaDialog,
   CATEGORIAS_PAGAR,
@@ -79,15 +80,39 @@ export default function ContasPagar() {
     toast.success("Pagamento estornado.")
   }
 
+  const acoes = (c: ContaPagar) => (
+    <div className="flex justify-end gap-1">
+      {c.pagoEm ? (
+        <Button variant="ghost" size="icon-sm" title="Estornar pagamento" aria-label="Estornar pagamento" onClick={() => estornar(c)}>
+          <Undo2 />
+        </Button>
+      ) : (
+        <Button variant="outline" size="sm" onClick={() => setBaixa(c)}>
+          <Wallet /> Pagar
+        </Button>
+      )}
+      <Button variant="ghost" size="icon-sm" title="Editar" aria-label="Editar" onClick={() => setEdit({ ...c })}>
+        <Pencil />
+      </Button>
+      <ConfirmDelete
+        what={`a conta "${c.descricao}" de ${money(c.valor)}`}
+        onConfirm={() => {
+          remove("pagar", c.id)
+          toast.success("Conta excluída.")
+        }}
+      />
+    </div>
+  )
+
   return (
     <div>
       <PageHeader title="Contas a pagar" subtitle={`${db.pagar.filter((c) => !c.pagoEm).length} em aberto`} icon={<ReceiptText />}>
-        <Button size="sm" onClick={() => setEdit(nova())}>
+        <Button onClick={() => setEdit(nova())}>
           <Plus /> Nova conta
         </Button>
       </PageHeader>
 
-      <div className="grid gap-3 p-4 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 page-body pb-4! sm:grid-cols-3 sm:gap-4 max-sm:[&>:last-child:nth-child(odd)]:col-span-2">
         <StatTile
           label={`Em aberto no período (${abertoPeriodo.length})`}
           value={money(sum(abertoPeriodo, (c) => c.valor))}
@@ -115,7 +140,7 @@ export default function ContasPagar() {
         />
       </div>
 
-      <div className="flex flex-col gap-3 px-4 pb-4">
+      <div className="flex flex-col gap-4 page-body">
         <div className="flex flex-wrap items-end gap-3">
           <Field label="Situação" htmlFor="cp-status" className="w-[140px]">
             <SimpleSelect
@@ -149,12 +174,12 @@ export default function ContasPagar() {
           <Field label="Fornecedor / descrição" htmlFor="cp-q" className="w-full sm:w-64">
             <div className="relative">
               <Search className="pointer-events-none absolute top-1/2 left-2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input id="cp-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar…" className="h-8 pl-8 text-[12px]" />
+              <Input id="cp-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar…" className="pl-8" />
             </div>
           </Field>
         </div>
 
-        <div className="rounded-[3px] border bg-background">
+        <div className="overflow-hidden rounded-xl border bg-card">
           {lista.length === 0 ? (
             <EmptyState text="Nenhuma conta encontrada com os filtros atuais.">
               <Button size="sm" variant="outline" onClick={() => setEdit(nova())}>
@@ -162,80 +187,91 @@ export default function ContasPagar() {
               </Button>
             </EmptyState>
           ) : (
-            <Table className="text-[13px]">
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Vencimento</TableHead>
-                  <TableHead>Fornecedor</TableHead>
-                  <TableHead>Categoria</TableHead>
-                  <TableHead>Descrição</TableHead>
-                  <TableHead className="text-right">Valor</TableHead>
-                  <TableHead>Situação</TableHead>
-                  <TableHead>Pagamento</TableHead>
-                  <TableHead className="text-right">Ações</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
+            <>
+              <div className="hidden lg:block">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Vencimento</TableHead>
+                      <TableHead>Fornecedor</TableHead>
+                      <TableHead>Descrição</TableHead>
+                      <TableHead className="text-right">Valor</TableHead>
+                      <TableHead>Situação</TableHead>
+                      <TableHead className="text-right">Ações</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {lista.map((c) => {
+                      const st = statusConta(c, hoje)
+                      return (
+                        <TableRow key={c.id}>
+                          <TableCell className={st === "vencida" ? "font-semibold text-destructive" : ""}>{dateBR(c.vencimento)}</TableCell>
+                          <TableCell className="w-[45%] max-w-0 truncate" title={c.fornecedor}>{c.fornecedor || <span className="text-muted-foreground">—</span>}</TableCell>
+                          <TableCell className="w-[55%] max-w-0" title={c.descricao}>
+                            <span className="block truncate">{c.descricao}</span>
+                            <span className="block truncate text-xs text-muted-foreground">{c.categoria}</span>
+                          </TableCell>
+                          <TableCell className="text-right font-semibold">{money(c.valor)}</TableCell>
+                          <TableCell>
+                            <StatusContaPill status={st} pagaLabel="Paga" />
+                            {c.pagoEm && (
+                              <span className="mt-0.5 block text-xs whitespace-normal text-muted-foreground">
+                                {c.formaPagamento ? `${c.formaPagamento} · ` : ""}{dateBR(c.pagoEm)}
+                              </span>
+                            )}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            {acoes(c)}
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })}
+                  </TableBody>
+                  <TableFooter>
+                    <TableRow className="text-sm">
+                      <TableCell colSpan={3}>
+                        {lista.length} conta(s) · pago <b className="text-success">{money(totalPago)}</b> · em aberto{" "}
+                        <b className="text-destructive">{money(totalLista - totalPago)}</b>
+                      </TableCell>
+                      <TableCell className="text-right font-semibold">{money(totalLista)}</TableCell>
+                      <TableCell colSpan={2} />
+                    </TableRow>
+                  </TableFooter>
+                </Table>
+              </div>
+              <ListaMovel
+                rodape={
+                  <>
+                    <span className="flex justify-between font-semibold">
+                      {lista.length} conta(s) <span>{money(totalLista)}</span>
+                    </span>
+                    pago <b className="text-success">{money(totalPago)}</b> · em aberto{" "}
+                    <b className="text-destructive">{money(totalLista - totalPago)}</b>
+                  </>
+                }
+              >
                 {lista.map((c) => {
                   const st = statusConta(c, hoje)
                   return (
-                    <TableRow key={c.id}>
-                      <TableCell className={st === "vencida" ? "font-bold text-destructive" : ""}>{dateBR(c.vencimento)}</TableCell>
-                      <TableCell className="max-w-[180px] truncate" title={c.fornecedor}>{c.fornecedor || <span className="text-muted-foreground">—</span>}</TableCell>
-                      <TableCell className="text-[12px]">{c.categoria}</TableCell>
-                      <TableCell className="max-w-[240px] truncate" title={c.descricao}>{c.descricao}</TableCell>
-                      <TableCell className="text-right font-bold">{money(c.valor)}</TableCell>
-                      <TableCell>
-                        <StatusContaPill status={st} pagaLabel="Paga" />
-                      </TableCell>
-                      <TableCell className="text-[12px]">
-                        {c.pagoEm ? (
-                          <>
-                            {c.formaPagamento ?? "—"}
-                            <span className="block text-[11px] text-muted-foreground">em {dateBR(c.pagoEm)}</span>
-                          </>
-                        ) : (
-                          <span className="text-muted-foreground">—</span>
-                        )}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex justify-end gap-1">
-                          {c.pagoEm ? (
-                            <Button variant="ghost" size="icon-sm" title="Estornar pagamento" aria-label="Estornar pagamento" onClick={() => estornar(c)}>
-                              <Undo2 />
-                            </Button>
-                          ) : (
-                            <Button variant="outline" size="sm" onClick={() => setBaixa(c)}>
-                              <Wallet /> Pagar
-                            </Button>
-                          )}
-                          <Button variant="ghost" size="icon-sm" title="Editar" aria-label="Editar" onClick={() => setEdit({ ...c })}>
-                            <Pencil />
-                          </Button>
-                          <ConfirmDelete
-                            what={`a conta "${c.descricao}" de ${money(c.valor)}`}
-                            onConfirm={() => {
-                              remove("pagar", c.id)
-                              toast.success("Conta excluída.")
-                            }}
-                          />
-                        </div>
-                      </TableCell>
-                    </TableRow>
+                    <ItemMovel
+                      key={c.id}
+                      titulo={c.fornecedor || c.descricao}
+                      detalhe={
+                        <>
+                          <span className="block">{[c.fornecedor && c.descricao, c.categoria].filter(Boolean).join(" · ")}</span>
+                          <span className={cn("block", st === "vencida" && "font-medium text-destructive")}>
+                            {c.pagoEm ? `Paga em ${dateBR(c.pagoEm)}${c.formaPagamento ? ` · ${c.formaPagamento}` : ""}` : `Vence em ${dateBR(c.vencimento)}`}
+                          </span>
+                        </>
+                      }
+                      valor={money(c.valor)}
+                      status={<StatusContaPill status={st} pagaLabel="Paga" />}
+                      acoes={acoes(c)}
+                    />
                   )
                 })}
-              </TableBody>
-              <TableFooter>
-                <TableRow className="text-[12px]">
-                  <TableCell colSpan={4}>
-                    {lista.length} conta(s) · pago <b className="text-success">{money(totalPago)}</b> · em aberto{" "}
-                    <b className="text-destructive">{money(totalLista - totalPago)}</b>
-                  </TableCell>
-                  <TableCell className="text-right font-bold">{money(totalLista)}</TableCell>
-                  <TableCell colSpan={3} />
-                </TableRow>
-              </TableFooter>
-            </Table>
+              </ListaMovel>
+            </>
           )}
         </div>
       </div>
@@ -358,7 +394,7 @@ function ContaPagarDialog({ item, categorias, onClose }: { item: ContaPagar | nu
                 value={f.fornecedor}
                 onChange={(e) => mudarFornecedor(e.target.value)}
                 placeholder="Escolha ou digite"
-                className="h-8 text-[13px]"
+               
                 autoComplete="off"
               />
               <datalist id="cpd-forn-list">
@@ -368,7 +404,7 @@ function ContaPagarDialog({ item, categorias, onClose }: { item: ContaPagar | nu
                   </option>
                 ))}
               </datalist>
-              <span className="text-[11px] text-muted-foreground">
+              <span className="text-xs text-muted-foreground">
                 {vinculado ? `Vinculado ao cadastro${vinculado.documento ? ` · ${vinculado.documento}` : ""}` : f.fornecedor.trim() ? "Texto livre (não cadastrado)" : "\u00a0"}
               </span>
             </Field>
@@ -379,7 +415,7 @@ function ContaPagarDialog({ item, categorias, onClose }: { item: ContaPagar | nu
                 value={f.categoria}
                 onChange={(e) => set("categoria", e.target.value)}
                 placeholder="Escolha ou digite"
-                className="h-8 text-[13px]"
+               
                 autoComplete="off"
               />
               <datalist id="cpd-cat-list">
@@ -389,18 +425,18 @@ function ContaPagarDialog({ item, categorias, onClose }: { item: ContaPagar | nu
               </datalist>
             </Field>
             <Field label="Descrição *" htmlFor="cpd-desc" className="sm:col-span-2">
-              <Input id="cpd-desc" value={f.descricao} onChange={(e) => set("descricao", e.target.value)} placeholder="Ex.: Resinas e adesivos" className="h-8 text-[13px]" />
+              <Input id="cpd-desc" value={f.descricao} onChange={(e) => set("descricao", e.target.value)} placeholder="Ex.: Resinas e adesivos" />
             </Field>
             <Field label={isNovo && parcelar ? "Valor total (R$) *" : "Valor (R$) *"} htmlFor="cpd-valor">
-              <Input id="cpd-valor" inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} placeholder="0,00" className="h-8 text-[13px]" />
+              <Input id="cpd-valor" inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} placeholder="0,00" />
             </Field>
             <Field label={isNovo && parcelar ? "1º vencimento *" : "Vencimento *"} htmlFor="cpd-venc">
-              <Input id="cpd-venc" type="date" value={f.vencimento} onChange={(e) => set("vencimento", e.target.value)} className="h-8 text-[13px]" />
+              <Input id="cpd-venc" type="date" value={f.vencimento} onChange={(e) => set("vencimento", e.target.value)} />
             </Field>
             {isNovo && (
-              <div className="flex flex-col gap-2 rounded-[3px] border bg-muted/40 p-3 sm:col-span-2">
+              <div className="flex flex-col gap-2 rounded-lg border bg-muted/40 p-3 sm:col-span-2">
                 <div className="flex flex-wrap items-center gap-3">
-                  <label className="flex items-center gap-2 text-[13px]">
+                  <label className="flex items-center gap-2 text-sm">
                     <Checkbox checked={parcelar} onCheckedChange={(c) => setParcelar(!!c)} />
                     Parcelar em
                   </label>
@@ -411,10 +447,10 @@ function ContaPagarDialog({ item, categorias, onClose }: { item: ContaPagar | nu
                     value={parcelas}
                     onChange={(e) => setParcelas(e.target.value)}
                     disabled={!parcelar}
-                    className="h-8 w-20 text-[13px]"
+                    className="w-20"
                     aria-label="Número de parcelas"
                   />
-                  <span className="text-[13px]">vezes (mensais)</span>
+                  <span className="text-sm">vezes (mensais)</span>
                 </div>
                 {parcelar && <ParcelasPreview total={parseMoney(valor)} n={n} vencimento={f.vencimento} />}
               </div>
@@ -422,7 +458,7 @@ function ContaPagarDialog({ item, categorias, onClose }: { item: ContaPagar | nu
             {!isNovo && f.pagoEm !== undefined && (
               <>
                 <Field label="Paga em" htmlFor="cpd-pago">
-                  <Input id="cpd-pago" type="date" value={f.pagoEm} onChange={(e) => set("pagoEm", e.target.value)} className="h-8 text-[13px]" />
+                  <Input id="cpd-pago" type="date" value={f.pagoEm} onChange={(e) => set("pagoEm", e.target.value)} />
                 </Field>
                 <Field label="Forma de pagamento" htmlFor="cpd-forma">
                   <SimpleSelect
@@ -435,7 +471,7 @@ function ContaPagarDialog({ item, categorias, onClose }: { item: ContaPagar | nu
               </>
             )}
           </div>
-          {erro && <p className="text-[12px] text-destructive">{erro}</p>}
+          {erro && <p className="text-sm text-destructive">{erro}</p>}
           <DialogFooter>
             <DialogClose render={<Button type="button" variant="outline">Cancelar</Button>} />
             <Button type="submit">Salvar</Button>

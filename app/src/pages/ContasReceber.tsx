@@ -1,4 +1,5 @@
 import * as React from "react"
+import { nomeBusca } from "@/pages/paciente/util"
 import { toast } from "sonner"
 import { AlertTriangle, CheckCircle2, FileCheck2, HandCoins, Pencil, Plus, Printer, QrCode, Search, Undo2, Wallet } from "lucide-react"
 import { navigate } from "@/lib/router"
@@ -18,6 +19,8 @@ import {
   ConfirmDelete,
   EmptyState,
   Field,
+  ItemMovel,
+  ListaMovel,
   PacienteSelect,
   PageHeader,
   SimpleSelect,
@@ -27,6 +30,7 @@ import {
 } from "@/components/common"
 import { remove, todayISO, uid, updateDB, upsert, useDB, type ContaReceber } from "@/lib/db"
 import { dateBR, longDateBR, matches, money, parseMoney } from "@/lib/format"
+import { cn } from "@/lib/utils"
 import {
   BaixaDialog,
   FORMAS_PAGAMENTO,
@@ -67,7 +71,7 @@ export default function ContasReceber() {
       if (status === "recebidas") return st === "paga"
       return true
     })
-    .filter((c) => matches(pacNome(c.pacienteId), q) || matches(c.descricao, q))
+    .filter((c) => matches(nomeBusca(db.pacientes.find((p) => p.id === c.pacienteId)), q) || matches(c.descricao, q))
     .sort((a, b) => a.vencimento.localeCompare(b.vencimento) || a.descricao.localeCompare(b.descricao))
 
   const abertoPeriodo = noPeriodo.filter((c) => !c.pagoEm)
@@ -116,15 +120,64 @@ export default function ContasReceber() {
     { value: "recebidas", label: "Recebidas" },
   ]
 
+  const acoes = (c: ContaReceber) => (
+    <div className="flex justify-end gap-0.5 xl:gap-1">
+      {c.pagoEm ? (
+        <>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            title="Emitir recibo numerado"
+            aria-label="Emitir recibo"
+            onClick={() => navigate("/app/recibos?receber=" + c.id)}
+          >
+            <FileCheck2 />
+          </Button>
+          <Button variant="ghost" size="icon-sm" title="Imprimir recibo rápido (sem número)" aria-label="Imprimir recibo rápido" onClick={() => recibo(c)}>
+            <Printer />
+          </Button>
+          <Button variant="ghost" size="icon-sm" title="Estornar recebimento" aria-label="Estornar recebimento" onClick={() => estornar(c)}>
+            <Undo2 />
+          </Button>
+        </>
+      ) : (
+        <>
+          <Button variant="outline" size="sm" onClick={() => setBaixa(c)}>
+            <HandCoins /> Receber
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            title="Cobrar por Pix ou link"
+            aria-label="Cobrar por Pix ou link"
+            onClick={() => navigate("/app/pagamentos?receber=" + c.id)}
+          >
+            <QrCode />
+          </Button>
+        </>
+      )}
+      <Button variant="ghost" size="icon-sm" title="Editar" aria-label="Editar" onClick={() => setEdit({ ...c })}>
+        <Pencil />
+      </Button>
+      <ConfirmDelete
+        what={`a conta "${c.descricao}" de ${money(c.valor)}`}
+        onConfirm={() => {
+          remove("receber", c.id)
+          toast.success("Conta excluída.")
+        }}
+      />
+    </div>
+  )
+
   return (
     <div>
       <PageHeader title="Contas a receber" subtitle={`${db.receber.filter((c) => !c.pagoEm).length} em aberto`} icon={<HandCoins />}>
-        <Button size="sm" onClick={() => setEdit(nova())}>
+        <Button onClick={() => setEdit(nova())}>
           <Plus /> Nova conta
         </Button>
       </PageHeader>
 
-      <div className="grid gap-3 p-4 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 page-body pb-4! sm:grid-cols-3 sm:gap-4 max-sm:[&>:last-child:nth-child(odd)]:col-span-2">
         <StatTile
           label={`Em aberto no período (${abertoPeriodo.length})`}
           value={money(sum(abertoPeriodo, (c) => c.valor))}
@@ -151,7 +204,7 @@ export default function ContasReceber() {
         />
       </div>
 
-      <div className="flex flex-col gap-3 px-4 pb-4">
+      <div className="flex flex-col gap-4 page-body">
         <div className="flex flex-wrap items-end gap-3">
           <Field label="Situação" htmlFor="cr-status" className="w-[150px]">
             <SimpleSelect id="cr-status" value={status} onChange={(v) => setStatus((v || "todas") as FiltroStatus)} options={statusOptions} />
@@ -167,12 +220,12 @@ export default function ContasReceber() {
           <Field label="Paciente / descrição" htmlFor="cr-q" className="w-full sm:w-64">
             <div className="relative">
               <Search className="pointer-events-none absolute top-1/2 left-2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input id="cr-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar…" className="h-8 pl-8 text-[12px]" />
+              <Input id="cr-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar…" className="pl-8" />
             </div>
           </Field>
         </div>
 
-        <div className="rounded-[3px] border bg-background">
+        <div className="overflow-hidden rounded-xl border bg-card">
           {lista.length === 0 ? (
             <EmptyState text="Nenhuma conta encontrada com os filtros atuais.">
               <Button size="sm" variant="outline" onClick={() => setEdit(nova())}>
@@ -180,111 +233,99 @@ export default function ContasReceber() {
               </Button>
             </EmptyState>
           ) : (
-            <Table className="text-[13px]">
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Vencimento</TableHead>
-                  <TableHead>Paciente</TableHead>
-                  <TableHead>Descrição</TableHead>
-                  <TableHead className="text-right">Valor</TableHead>
-                  <TableHead>Situação</TableHead>
-                  <TableHead>Pagamento</TableHead>
-                  <TableHead className="text-right">Ações</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
+            <>
+              <div className="hidden lg:block">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Vencimento</TableHead>
+                      <TableHead>Paciente / descrição</TableHead>
+                      <TableHead className="text-right">Valor</TableHead>
+                      <TableHead>Situação</TableHead>
+                      <TableHead className="text-right">Ações</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {lista.map((c) => {
+                      const st = statusConta(c, hoje)
+                      return (
+                        <TableRow key={c.id}>
+                          <TableCell className={st === "vencida" ? "font-semibold text-destructive" : ""}>{dateBR(c.vencimento)}</TableCell>
+                          <TableCell className="w-full max-w-0">
+                            {c.pacienteId && (
+                              <a className="block font-medium whitespace-normal wrap-anywhere text-link hover:underline" href={"#/app/pacientes/" + c.pacienteId}>
+                                {pacNome(c.pacienteId)}
+                              </a>
+                            )}
+                            <span className={cn("block truncate", c.pacienteId && "text-xs text-muted-foreground")} title={c.descricao}>{c.descricao}</span>
+                          </TableCell>
+                          <TableCell className="text-right font-semibold">{money(c.valor)}</TableCell>
+                          <TableCell className="whitespace-normal">
+                            <StatusContaPill status={st} pagaLabel="Recebida" />
+                            {c.pagoEm && (
+                              <span className="mt-0.5 block text-xs text-muted-foreground">
+                                {c.formaPagamento ? `${c.formaPagamento} · ` : ""}{dateBR(c.pagoEm)}
+                              </span>
+                            )}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            {acoes(c)}
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })}
+                  </TableBody>
+                  <TableFooter>
+                    <TableRow className="text-sm">
+                      <TableCell colSpan={2}>
+                        {lista.length} conta(s) · recebido <b className="text-success">{money(totalRecebido)}</b> · em aberto{" "}
+                        <b className="text-primary">{money(totalLista - totalRecebido)}</b>
+                      </TableCell>
+                      <TableCell className="text-right font-semibold">{money(totalLista)}</TableCell>
+                      <TableCell colSpan={2} />
+                    </TableRow>
+                  </TableFooter>
+                </Table>
+              </div>
+              <ListaMovel
+                rodape={
+                  <>
+                    <span className="flex justify-between font-semibold">
+                      {lista.length} conta(s) <span>{money(totalLista)}</span>
+                    </span>
+                    recebido <b className="text-success">{money(totalRecebido)}</b> · em aberto{" "}
+                    <b className="text-primary">{money(totalLista - totalRecebido)}</b>
+                  </>
+                }
+              >
                 {lista.map((c) => {
                   const st = statusConta(c, hoje)
                   return (
-                    <TableRow key={c.id}>
-                      <TableCell className={st === "vencida" ? "font-bold text-destructive" : ""}>{dateBR(c.vencimento)}</TableCell>
-                      <TableCell className="max-w-[200px] truncate">
-                        {c.pacienteId ? (
+                    <ItemMovel
+                      key={c.id}
+                      titulo={c.pacienteId ? (
                           <a className="text-link hover:underline" href={"#/app/pacientes/" + c.pacienteId}>
                             {pacNome(c.pacienteId)}
                           </a>
                         ) : (
-                          <span className="text-muted-foreground">—</span>
+                          c.descricao
                         )}
-                      </TableCell>
-                      <TableCell className="max-w-[260px] truncate" title={c.descricao}>{c.descricao}</TableCell>
-                      <TableCell className="text-right font-bold">{money(c.valor)}</TableCell>
-                      <TableCell>
-                        <StatusContaPill status={st} pagaLabel="Recebida" />
-                      </TableCell>
-                      <TableCell className="text-[12px]">
-                        {c.pagoEm ? (
-                          <>
-                            {c.formaPagamento ?? "—"}
-                            <span className="block text-[11px] text-muted-foreground">em {dateBR(c.pagoEm)}</span>
-                          </>
-                        ) : (
-                          <span className="text-muted-foreground">—</span>
-                        )}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex justify-end gap-1">
-                          {c.pagoEm ? (
-                            <>
-                              <Button
-                                variant="ghost"
-                                size="icon-sm"
-                                title="Emitir recibo numerado"
-                                aria-label="Emitir recibo"
-                                onClick={() => navigate("/app/recibos?receber=" + c.id)}
-                              >
-                                <FileCheck2 />
-                              </Button>
-                              <Button variant="ghost" size="icon-sm" title="Imprimir recibo rápido (sem número)" aria-label="Imprimir recibo rápido" onClick={() => recibo(c)}>
-                                <Printer />
-                              </Button>
-                              <Button variant="ghost" size="icon-sm" title="Estornar recebimento" aria-label="Estornar recebimento" onClick={() => estornar(c)}>
-                                <Undo2 />
-                              </Button>
-                            </>
-                          ) : (
-                            <>
-                              <Button variant="outline" size="sm" onClick={() => setBaixa(c)}>
-                                <HandCoins /> Receber
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="icon-sm"
-                                title="Cobrar por Pix ou link"
-                                aria-label="Cobrar por Pix ou link"
-                                onClick={() => navigate("/app/pagamentos?receber=" + c.id)}
-                              >
-                                <QrCode />
-                              </Button>
-                            </>
-                          )}
-                          <Button variant="ghost" size="icon-sm" title="Editar" aria-label="Editar" onClick={() => setEdit({ ...c })}>
-                            <Pencil />
-                          </Button>
-                          <ConfirmDelete
-                            what={`a conta "${c.descricao}" de ${money(c.valor)}`}
-                            onConfirm={() => {
-                              remove("receber", c.id)
-                              toast.success("Conta excluída.")
-                            }}
-                          />
-                        </div>
-                      </TableCell>
-                    </TableRow>
+                      detalhe={
+                        <>
+                          {c.pacienteId && <span className="block">{c.descricao}</span>}
+                          <span className={cn("block", st === "vencida" && "font-medium text-destructive")}>
+                            {c.pagoEm ? `Recebida em ${dateBR(c.pagoEm)}${c.formaPagamento ? ` · ${c.formaPagamento}` : ""}` : `Vence em ${dateBR(c.vencimento)}`}
+                          </span>
+                        </>
+                      }
+                      valor={money(c.valor)}
+                      status={<StatusContaPill status={st} pagaLabel="Recebida" />}
+                      acoes={acoes(c)}
+                    />
                   )
                 })}
-              </TableBody>
-              <TableFooter>
-                <TableRow className="text-[12px]">
-                  <TableCell colSpan={3}>
-                    {lista.length} conta(s) · recebido <b className="text-success">{money(totalRecebido)}</b> · em aberto{" "}
-                    <b className="text-primary">{money(totalLista - totalRecebido)}</b>
-                  </TableCell>
-                  <TableCell className="text-right font-bold">{money(totalLista)}</TableCell>
-                  <TableCell colSpan={3} />
-                </TableRow>
-              </TableFooter>
-            </Table>
+              </ListaMovel>
+            </>
           )}
         </div>
       </div>
@@ -378,18 +419,18 @@ function ContaReceberDialog({ item, onClose }: { item: ContaReceber | null; onCl
               </div>
             </Field>
             <Field label="Descrição *" htmlFor="crd-desc" className="sm:col-span-2">
-              <Input id="crd-desc" value={f.descricao} onChange={(e) => set("descricao", e.target.value)} placeholder="Ex.: Tratamento de canal" className="h-8 text-[13px]" />
+              <Input id="crd-desc" value={f.descricao} onChange={(e) => set("descricao", e.target.value)} placeholder="Ex.: Tratamento de canal" />
             </Field>
             <Field label={isNovo && parcelar ? "Valor total (R$) *" : "Valor (R$) *"} htmlFor="crd-valor">
-              <Input id="crd-valor" inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} placeholder="0,00" className="h-8 text-[13px]" />
+              <Input id="crd-valor" inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} placeholder="0,00" />
             </Field>
             <Field label={isNovo && parcelar ? "1º vencimento *" : "Vencimento *"} htmlFor="crd-venc">
-              <Input id="crd-venc" type="date" value={f.vencimento} onChange={(e) => set("vencimento", e.target.value)} className="h-8 text-[13px]" />
+              <Input id="crd-venc" type="date" value={f.vencimento} onChange={(e) => set("vencimento", e.target.value)} />
             </Field>
             {isNovo && (
-              <div className="flex flex-col gap-2 rounded-[3px] border bg-muted/40 p-3 sm:col-span-2">
+              <div className="flex flex-col gap-2 rounded-lg border bg-muted/40 p-3 sm:col-span-2">
                 <div className="flex flex-wrap items-center gap-3">
-                  <label className="flex items-center gap-2 text-[13px]">
+                  <label className="flex items-center gap-2 text-sm">
                     <Checkbox checked={parcelar} onCheckedChange={(c) => setParcelar(!!c)} />
                     Parcelar em
                   </label>
@@ -400,10 +441,10 @@ function ContaReceberDialog({ item, onClose }: { item: ContaReceber | null; onCl
                     value={parcelas}
                     onChange={(e) => setParcelas(e.target.value)}
                     disabled={!parcelar}
-                    className="h-8 w-20 text-[13px]"
+                    className="w-20"
                     aria-label="Número de parcelas"
                   />
-                  <span className="text-[13px]">vezes (mensais)</span>
+                  <span className="text-sm">vezes (mensais)</span>
                 </div>
                 {parcelar && <ParcelasPreview total={parseMoney(valor)} n={n} vencimento={f.vencimento} />}
               </div>
@@ -411,7 +452,7 @@ function ContaReceberDialog({ item, onClose }: { item: ContaReceber | null; onCl
             {!isNovo && f.pagoEm !== undefined && (
               <>
                 <Field label="Recebida em" htmlFor="crd-pago">
-                  <Input id="crd-pago" type="date" value={f.pagoEm} onChange={(e) => set("pagoEm", e.target.value)} className="h-8 text-[13px]" />
+                  <Input id="crd-pago" type="date" value={f.pagoEm} onChange={(e) => set("pagoEm", e.target.value)} />
                 </Field>
                 <Field label="Forma de pagamento" htmlFor="crd-forma">
                   <SimpleSelect
@@ -424,7 +465,7 @@ function ContaReceberDialog({ item, onClose }: { item: ContaReceber | null; onCl
               </>
             )}
           </div>
-          {erro && <p className="text-[12px] text-destructive">{erro}</p>}
+          {erro && <p className="text-sm text-destructive">{erro}</p>}
           <DialogFooter>
             <DialogClose render={<Button type="button" variant="outline">Cancelar</Button>} />
             <Button type="submit">Salvar</Button>

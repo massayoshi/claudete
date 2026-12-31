@@ -21,6 +21,8 @@ import {
   ConfirmDelete,
   EmptyState,
   Field,
+  ItemMovel,
+  ListaMovel,
   PacienteSelect,
   PageHeader,
   PrestadorSelect,
@@ -55,12 +57,12 @@ export default function FichaClinicaPage() {
     <div>
       <PageHeader title="Ficha clínica" subtitle="Odontograma, plano de tratamento e evolução" icon={<Stethoscope />}>
         {paciente && (
-          <Button variant="outline" size="sm" onClick={() => navigate("/app/pacientes/" + paciente.id)}>
+          <Button variant="outline" onClick={() => navigate("/app/pacientes/" + paciente.id)}>
             <UserRound /> Abrir paciente
           </Button>
         )}
       </PageHeader>
-      <div className="flex flex-col gap-3 p-4">
+      <div className="flex flex-col gap-4 page-body">
         <Field label="Paciente" htmlFor="ficha-pac" className="w-full max-w-md">
           <PacienteSelect
             id="ficha-pac"
@@ -71,7 +73,7 @@ export default function FichaClinicaPage() {
         {paciente ? (
           <FichaClinicaEditor pacienteId={paciente.id} />
         ) : (
-          <div className="rounded-[3px] border bg-background">
+          <div className="overflow-hidden rounded-xl border bg-card">
             <EmptyState text="Selecione um paciente para abrir a ficha clínica." />
           </div>
         )}
@@ -213,14 +215,85 @@ function FichaInner({ pacienteId }: { pacienteId: string }) {
     )
   }
 
+  // Pieces of a plan item, shared by the table and the phone list.
+  const marcar = (it: ItemFicha) =>
+    faturado(it) ? (
+      <span title="Já faturado" className="text-xs font-semibold text-success">
+        R$
+      </span>
+    ) : (
+      <Checkbox
+        aria-label={`Selecionar ${it.descricao}`}
+        checked={selecionados.has(it.id)}
+        onCheckedChange={() => toggleSel(it.id)}
+      />
+    )
+  const denteBtn = (it: ItemFicha) =>
+    it.dente ? (
+      <button
+        type="button"
+        className="font-semibold text-link hover:underline"
+        onClick={() => selecionarDente(it.dente!)}
+        title="Selecionar no odontograma"
+      >
+        {it.dente}
+      </button>
+    ) : (
+      <span className="text-muted-foreground">—</span>
+    )
+  const seletorStatus = (it: ItemFicha) => (
+    <SimpleSelect
+      value={it.status}
+      onChange={(v) => v && mudarStatus(it, v as StatusItemFicha)}
+      options={STATUS_OPTS.map((o) => ({
+        value: o.value,
+        label: (
+          <span className="flex items-center gap-1.5">
+            <span className="size-2 rounded-full" style={{ background: STATUS_FICHA[o.value].color }} />
+            {o.label}
+          </span>
+        ),
+      }))}
+      className="h-7 w-[124px]"
+    />
+  )
+  const excluirItem = (it: ItemFicha) => (
+    <ConfirmDelete
+      what={`o item "${it.descricao}"`}
+      onConfirm={() => {
+        remove("fichaItens", it.id)
+        setSelecionados((s) => {
+          const n = new Set(s)
+          n.delete(it.id)
+          return n
+        })
+      }}
+    />
+  )
+  const quemQuando = (it: ItemFicha) => {
+    const pr = prest(it.prestadorId)
+    return (
+      <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+        {pr && (
+          <>
+            <span className="size-2 shrink-0 rounded-full" style={{ background: pr.cor }} />
+            <span className="whitespace-normal wrap-anywhere">{pr.apelido || pr.nome}</span>
+          </>
+        )}
+        <span className="shrink-0">{pr && "· "}{dateBR(it.data)}</span>
+      </span>
+    )
+  }
+
   return (
     <div className="flex flex-col gap-3">
-      <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_340px]">
+      {/* Wide screens: chart and plan on the left, the form beside both. */}
+      <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_340px] xl:grid-rows-[auto_1fr]">
         {/* Odontogram */}
-        <Card className="min-w-0 rounded-[3px]">
+        <Card className="min-w-0">
           <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
-            <CardTitle className="text-[13px] font-bold">Odontograma</CardTitle>
-            <Label className="flex cursor-pointer items-center gap-2 text-[12px] font-normal">
+            <CardTitle className="text-sm font-semibold">Odontograma</CardTitle>
+            <Label className="flex cursor-pointer items-center gap-2 text-sm font-normal">
               <Checkbox checked={deciduos} onCheckedChange={(c) => setDeciduos(!!c)} />
               Mostrar dentes decíduos
             </Label>
@@ -228,24 +301,24 @@ function FichaInner({ pacienteId }: { pacienteId: string }) {
           <CardContent className="flex flex-col gap-3">
             <Odontograma itens={itens} selecionado={dente} onSelect={selecionarDente} deciduos={deciduos} />
             <LegendaOdontograma />
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               Clique em um dente para selecioná-lo; com o dente selecionado, clique nas faces para marcá-las.
             </p>
           </CardContent>
         </Card>
 
         {/* Add item */}
-        <Card className="h-fit rounded-[3px]">
+        <Card className="min-w-0 xl:col-start-2 xl:row-span-2 xl:row-start-1">
           <CardHeader>
-            <CardTitle className="text-[13px] font-bold">Adicionar procedimento</CardTitle>
+            <CardTitle className="text-sm font-semibold">Adicionar procedimento</CardTitle>
           </CardHeader>
           <CardContent>
             <form onSubmit={adicionar} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
               <Field label="Dente" className="sm:col-span-2 xl:col-span-1">
-                <div className="flex h-8 items-center gap-2">
+                <div className="flex h-9 items-center gap-2">
                   {dente ? (
                     <>
-                      <span className="rounded-[3px] bg-primary/15 px-2 py-1 text-[13px] font-bold text-[#0d6e70]">
+                      <span className="rounded-lg bg-primary/15 px-2 py-1 text-sm font-semibold text-accent-foreground">
                         Dente {dente}
                       </span>
                       <Button type="button" variant="ghost" size="sm" onClick={() => { setDente(null); setFaces([]) }}>
@@ -253,7 +326,7 @@ function FichaInner({ pacienteId }: { pacienteId: string }) {
                       </Button>
                     </>
                   ) : (
-                    <span className="text-[12px] text-muted-foreground">
+                    <span className="text-sm text-muted-foreground">
                       Nenhum (procedimento geral). Selecione no odontograma.
                     </span>
                   )}
@@ -265,7 +338,7 @@ function FichaInner({ pacienteId }: { pacienteId: string }) {
                     <Label
                       key={f}
                       title={FACE_NOME[f]}
-                      className={cn("flex items-center gap-1 text-[12px] font-normal", dente ? "cursor-pointer" : "opacity-50")}
+                      className={cn("flex items-center gap-1 text-sm font-normal", dente ? "cursor-pointer" : "opacity-50")}
                     >
                       <Checkbox
                         checked={faces.includes(f)}
@@ -295,7 +368,7 @@ function FichaInner({ pacienteId }: { pacienteId: string }) {
                   value={descricao}
                   onChange={(e) => setDescricao(e.target.value)}
                   placeholder="Ex.: Limpeza"
-                  className="text-[13px]"
+                  className="text-sm"
                 />
               </Field>
               <Field label="Profissional" htmlFor="fi-prest">
@@ -308,7 +381,7 @@ function FichaInner({ pacienteId }: { pacienteId: string }) {
                   value={valor}
                   onChange={(e) => setValor(e.target.value)}
                   placeholder="0,00"
-                  className="text-[13px]"
+                  className="text-sm"
                 />
               </Field>
               <Field label="Status" htmlFor="fi-status">
@@ -322,166 +395,145 @@ function FichaInner({ pacienteId }: { pacienteId: string }) {
             </form>
           </CardContent>
         </Card>
-      </div>
 
-      {/* Items */}
-      <Card className="rounded-[3px]">
-        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
-          <CardTitle className="text-[13px] font-bold">Plano de tratamento</CardTitle>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={!itens.some((i) => i.status === "aprovado")}
-              onClick={() => setSelecionados(new Set(faturaveis.filter((i) => i.status === "aprovado").map((i) => i.id)))}
-            >
-              Selecionar aprovados
-            </Button>
-            <Button variant="outline" size="sm" onClick={imprimirPlano}>
-              <Printer /> Imprimir plano
-            </Button>
-            <Button size="sm" disabled={selItens.length === 0} onClick={() => setFaturarOpen(true)}>
-              <HandCoins /> Gerar contas a receber{selItens.length ? ` (${selItens.length})` : ""}
-            </Button>
-          </div>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-3 px-0">
-          <div className="grid grid-cols-2 gap-2 px-4 sm:grid-cols-4">
-            {totais.map((t) => (
-              <div key={t.s} className="rounded-[3px] border p-2">
-                <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                  <span className="size-2 rounded-full" style={{ background: STATUS_FICHA[t.s].color }} />
-                  {STATUS_FICHA[t.s].label} ({t.n})
-                </span>
-                <span className="block text-[14px] font-bold" style={{ color: STATUS_FICHA[t.s].color }}>
-                  {money(t.total)}
-                </span>
-              </div>
-            ))}
-            <div className="rounded-[3px] border p-2">
-              <span className="block text-[11px] text-muted-foreground">Total ({itens.length})</span>
-              <span className="block text-[14px] font-bold text-foreground">{money(totalGeral)}</span>
+        {/* Items */}
+        <Card className="min-w-0">
+          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
+            <CardTitle className="text-sm font-semibold">Plano de tratamento</CardTitle>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={!itens.some((i) => i.status === "aprovado")}
+                onClick={() => setSelecionados(new Set(faturaveis.filter((i) => i.status === "aprovado").map((i) => i.id)))}
+              >
+                Selecionar aprovados
+              </Button>
+              <Button variant="outline" size="sm" onClick={imprimirPlano}>
+                <Printer /> Imprimir plano
+              </Button>
+              <Button size="sm" disabled={selItens.length === 0} onClick={() => setFaturarOpen(true)}>
+                <HandCoins /> Gerar contas a receber{selItens.length ? ` (${selItens.length})` : ""}
+              </Button>
             </div>
-          </div>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-3 px-0">
+            <div className="grid grid-cols-2 gap-2 px-4 sm:grid-cols-4">
+              {totais.map((t) => (
+                <div key={t.s} className="rounded-lg border p-2">
+                  <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                    <span className="size-2 rounded-full" style={{ background: STATUS_FICHA[t.s].color }} />
+                    {STATUS_FICHA[t.s].label} ({t.n})
+                  </span>
+                  <span className="block text-sm font-semibold text-foreground">
+                    {money(t.total)}
+                  </span>
+                </div>
+              ))}
+              <div className="rounded-lg border p-2">
+                <span className="block text-xs text-muted-foreground">Total ({itens.length})</span>
+                <span className="block text-sm font-semibold text-foreground">{money(totalGeral)}</span>
+              </div>
+            </div>
 
-          {itens.length === 0 ? (
-            <EmptyState text="Nenhum procedimento lançado na ficha deste paciente." />
-          ) : (
-            <Table className="text-[12px]">
-              <TableHeader>
-                <TableRow className="hover:bg-transparent">
-                  <TableHead className="w-8 pl-4">
-                    <Checkbox
-                      aria-label="Selecionar todos"
-                      checked={todosSel}
-                      indeterminate={selItens.length > 0 && !todosSel}
-                      onCheckedChange={(c) => setSelecionados(c ? new Set(faturaveis.map((i) => i.id)) : new Set())}
-                    />
-                  </TableHead>
-                  <TableHead className="font-bold text-label">Dente</TableHead>
-                  <TableHead className="font-bold text-label">Faces</TableHead>
-                  <TableHead className="font-bold text-label">Procedimento</TableHead>
-                  <TableHead className="font-bold text-label">Profissional</TableHead>
-                  <TableHead className="text-right font-bold text-label">Valor</TableHead>
-                  <TableHead className="font-bold text-label">Status</TableHead>
-                  <TableHead className="font-bold text-label">Data</TableHead>
-                  <TableHead className="w-10" />
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {itens.map((it) => {
-                  const pr = prest(it.prestadorId)
-                  return (
-                    <TableRow key={it.id} className={cn(it.dente && it.dente === dente && "bg-primary/10 hover:bg-primary/15")}>
-                      <TableCell className="pl-4">
-                        {faturado(it) ? (
-                          <span title="Já faturado" className="text-[10px] font-bold text-success">
-                            R$
-                          </span>
-                        ) : (
+            {itens.length === 0 ? (
+              <EmptyState text="Nenhum procedimento lançado na ficha deste paciente." />
+            ) : (
+              <>
+                <div className="hidden md:block">
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="hover:bg-transparent">
+                        <TableHead className="w-8 pl-4">
                           <Checkbox
-                            aria-label={`Selecionar ${it.descricao}`}
-                            checked={selecionados.has(it.id)}
-                            onCheckedChange={() => toggleSel(it.id)}
+                            aria-label="Selecionar todos"
+                            checked={todosSel}
+                            indeterminate={selItens.length > 0 && !todosSel}
+                            onCheckedChange={(c) => setSelecionados(c ? new Set(faturaveis.map((i) => i.id)) : new Set())}
                           />
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        {it.dente ? (
-                          <button
-                            type="button"
-                            className="font-bold text-link hover:underline"
-                            onClick={() => selecionarDente(it.dente!)}
-                            title="Selecionar no odontograma"
-                          >
-                            {it.dente}
-                          </button>
-                        ) : (
-                          <span className="text-muted-foreground">—</span>
-                        )}
-                      </TableCell>
-                      <TableCell>{it.faces || "—"}</TableCell>
-                      <TableCell className="max-w-[240px] truncate">{it.descricao}</TableCell>
-                      <TableCell>
-                        {pr ? (
-                          <span className="flex items-center gap-1.5">
-                            <span className="size-2 rounded-full" style={{ background: pr.cor }} />
-                            {pr.apelido || pr.nome}
-                          </span>
-                        ) : (
-                          "—"
-                        )}
-                      </TableCell>
-                      <TableCell className="text-right">{money(it.valor)}</TableCell>
-                      <TableCell>
-                        <SimpleSelect
-                          value={it.status}
-                          onChange={(v) => v && mudarStatus(it, v as StatusItemFicha)}
-                          options={STATUS_OPTS.map((o) => ({
-                            value: o.value,
-                            label: (
-                              <span className="flex items-center gap-1.5">
-                                <span className="size-2 rounded-full" style={{ background: STATUS_FICHA[o.value].color }} />
-                                {o.label}
-                              </span>
-                            ),
-                          }))}
-                          className="h-7 w-[124px]"
-                        />
-                      </TableCell>
-                      <TableCell className="text-muted-foreground">{dateBR(it.data)}</TableCell>
-                      <TableCell>
-                        <ConfirmDelete
-                          what={`o item "${it.descricao}"`}
-                          onConfirm={() => {
-                            remove("fichaItens", it.id)
-                            setSelecionados((s) => {
-                              const n = new Set(s)
-                              n.delete(it.id)
-                              return n
-                            })
-                          }}
-                        />
-                      </TableCell>
-                    </TableRow>
-                  )
-                })}
-              </TableBody>
-              {selItens.length > 0 && (
-                <TableFooter>
-                  <TableRow>
-                    <TableCell colSpan={5} className="pl-4 text-right font-bold">
-                      Selecionados ({selItens.length})
-                    </TableCell>
-                    <TableCell className="text-right font-bold">{money(selItens.reduce((a, i) => a + i.valor, 0))}</TableCell>
-                    <TableCell colSpan={3} />
-                  </TableRow>
-                </TableFooter>
-              )}
-            </Table>
-          )}
-        </CardContent>
-      </Card>
+                        </TableHead>
+                        <TableHead>Dente</TableHead>
+                        <TableHead>Procedimento</TableHead>
+                        <TableHead className="text-right">Valor</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead className="w-10" />
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {itens.map((it) => {
+                          return (
+                          <TableRow key={it.id} className={cn(it.dente && it.dente === dente && "bg-primary/10 [--linha:color-mix(in_srgb,var(--primary)_10%,transparent)] hover:bg-primary/10")}>
+                            <TableCell className="pl-4">
+                              {marcar(it)}
+                            </TableCell>
+                            <TableCell>
+                              {denteBtn(it)}
+                            {it.faces && <span className="ml-1.5 text-muted-foreground">{it.faces}</span>}
+                            </TableCell>
+                            <TableCell className="w-full max-w-0 min-w-[150px]">
+                              <span className="block truncate" title={it.descricao}>{it.descricao}</span>
+                              {quemQuando(it)}
+                            </TableCell>
+                            <TableCell className="text-right">{money(it.valor)}</TableCell>
+                            <TableCell>
+                              {seletorStatus(it)}
+                            </TableCell>
+                            <TableCell>
+                              {excluirItem(it)}
+                            </TableCell>
+                          </TableRow>
+                        )
+                      })}
+                    </TableBody>
+                    {selItens.length > 0 && (
+                      <TableFooter>
+                        <TableRow>
+                          <TableCell colSpan={3} className="pl-4 text-right font-semibold">
+                            Selecionados ({selItens.length})
+                          </TableCell>
+                          <TableCell className="text-right font-semibold">{money(selItens.reduce((a, i) => a + i.valor, 0))}</TableCell>
+                          <TableCell colSpan={2} />
+                        </TableRow>
+                      </TableFooter>
+                    )}
+                  </Table>
+                </div>
+                <ListaMovel
+                  ate="md"
+                  rodape={
+                    selItens.length > 0 && (
+                      <span className="flex justify-between font-semibold">
+                        Selecionados ({selItens.length}) <span>{money(selItens.reduce((a, i) => a + i.valor, 0))}</span>
+                      </span>
+                    )
+                  }
+                >
+                  {itens.map((it) => (
+                    <ItemMovel
+                      key={it.id}
+                      inicio={<span className="mt-0.5">{marcar(it)}</span>}
+                      titulo={it.descricao}
+                      detalhe={
+                        <>
+                          {it.dente && <span className="block">Dente {it.dente}{it.faces ? ` · ${it.faces}` : ""}</span>}
+                          {quemQuando(it)}
+                        </>
+                      }
+                      valor={money(it.valor)}
+                      acoes={
+                        <div className="flex items-center justify-between gap-2 pl-7">
+                          {seletorStatus(it)}
+                          {excluirItem(it)}
+                        </div>
+                      }
+                    />
+                  ))}
+                </ListaMovel>
+              </>
+            )}
+          </CardContent>
+        </Card>
+      </div>
 
       <Evolucoes pacienteId={pacienteId} meuPrestador={meuPrestador} />
 
@@ -511,7 +563,7 @@ function FaturarDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md">
+      <DialogContent className="sm:max-w-md">
         {open && (
           <FaturarBody
             pacienteId={pacienteId}
@@ -569,34 +621,34 @@ function FaturarBody({ pacienteId, itens, onDone }: { pacienteId: string; itens:
   return (
     <form onSubmit={gerar} className="grid gap-4">
       <DialogHeader>
-        <DialogTitle className="text-[15px] font-bold">Gerar contas a receber</DialogTitle>
-        <DialogDescription className="text-[12px]">
+        <DialogTitle className="text-base font-semibold">Gerar contas a receber</DialogTitle>
+        <DialogDescription className="text-sm">
           Será criada uma conta a receber com o total dos {itens.length} itens selecionados.
         </DialogDescription>
       </DialogHeader>
-      <ul className="max-h-48 divide-y overflow-y-auto rounded-[3px] border text-[12px]">
+      <ul className="max-h-48 divide-y overflow-y-auto rounded-lg border text-sm">
         {itens.map((i) => (
           <li key={i.id} className="flex justify-between gap-2 px-3 py-1.5">
-            <span className="min-w-0 truncate">
+            <span className="min-w-0 wrap-anywhere">
               {i.dente && <b className="mr-1">{i.dente}</b>}
               {i.descricao}
             </span>
             <span className="shrink-0">{money(i.valor)}</span>
           </li>
         ))}
-        <li className="flex justify-between gap-2 bg-muted/50 px-3 py-1.5 font-bold">
+        <li className="flex justify-between gap-2 bg-muted/50 px-3 py-1.5 font-semibold">
           <span>Total</span>
           <span className="text-primary">{money(total)}</span>
         </li>
       </ul>
       <Field label="Descrição" htmlFor="fat-desc">
-        <Input id="fat-desc" value={descricao} onChange={(e) => setDescricao(e.target.value)} className="text-[13px]" />
+        <Input id="fat-desc" value={descricao} onChange={(e) => setDescricao(e.target.value)} className="text-sm" />
       </Field>
       <Field label="Vencimento" htmlFor="fat-venc">
-        <Input id="fat-venc" type="date" value={vencimento} onChange={(e) => setVencimento(e.target.value)} className="text-[13px]" />
+        <Input id="fat-venc" type="date" value={vencimento} onChange={(e) => setVencimento(e.target.value)} className="text-sm" />
       </Field>
       {temPlanejado && (
-        <Label className="flex cursor-pointer items-center gap-2 text-[12px] font-normal">
+        <Label className="flex cursor-pointer items-center gap-2 text-sm font-normal">
           <Checkbox checked={aprovar} onCheckedChange={(c) => setAprovar(!!c)} />
           Marcar itens planejados como aprovados
         </Label>
@@ -641,16 +693,16 @@ function Evolucoes({ pacienteId, meuPrestador }: { pacienteId: string; meuPresta
   }
 
   return (
-    <Card className="rounded-[3px]">
+    <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-[13px] font-bold">
+        <CardTitle className="flex items-center gap-2 text-sm font-semibold">
           <NotebookPen className="size-4 text-primary" /> Evolução clínica
         </CardTitle>
       </CardHeader>
       <CardContent className="grid gap-4 lg:grid-cols-[320px_minmax(0,1fr)]">
         <form onSubmit={adicionar} className="grid h-fit gap-3 sm:grid-cols-2 lg:grid-cols-1">
           <Field label="Data" htmlFor="ev-data">
-            <Input id="ev-data" type="date" value={data} onChange={(e) => setData(e.target.value)} className="text-[13px]" />
+            <Input id="ev-data" type="date" value={data} onChange={(e) => setData(e.target.value)} className="text-sm" />
           </Field>
           <Field label="Profissional" htmlFor="ev-prest">
             <PrestadorSelect id="ev-prest" value={prestadorId} onChange={setPrestadorId} />
@@ -662,7 +714,7 @@ function Evolucoes({ pacienteId, meuPrestador }: { pacienteId: string; meuPresta
               value={texto}
               onChange={(e) => setTexto(e.target.value)}
               placeholder="Descreva o atendimento realizado, condutas e orientações."
-              className="text-[13px]"
+              className="text-sm"
             />
           </Field>
           <Button type="submit" className="sm:col-span-2 lg:col-span-1">
@@ -677,14 +729,14 @@ function Evolucoes({ pacienteId, meuPrestador }: { pacienteId: string; meuPresta
               {lista.map((e) => {
                 const pr = db.prestadores.find((p) => p.id === e.prestadorId)
                 return (
-                  <li key={e.id} className="flex gap-2 rounded-[3px] border p-3">
+                  <li key={e.id} className="flex gap-2 rounded-lg border p-3">
                     <span className="mt-1 w-1 shrink-0 self-stretch rounded-full" style={{ background: pr?.cor ?? "#ccc" }} />
                     <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-x-2 text-[12px]">
-                        <span className="font-bold text-foreground">{dateBR(e.data)}</span>
+                      <div className="flex flex-wrap items-center gap-x-2 text-sm">
+                        <span className="font-semibold text-foreground">{dateBR(e.data)}</span>
                         {pr && <span className="text-muted-foreground">{pr.apelido || pr.nome}</span>}
                       </div>
-                      <p className="text-[13px] break-words whitespace-pre-wrap">{e.texto}</p>
+                      <p className="text-sm break-words whitespace-pre-wrap">{e.texto}</p>
                     </div>
                     <ConfirmDelete what="esta evolução" onConfirm={() => remove("evolucoes", e.id)} />
                   </li>

@@ -145,15 +145,15 @@ export default function CRM() {
             onChange={(e) => setBusca(e.target.value)}
             placeholder="Buscar contato"
             aria-label="Buscar contato"
-            className="pl-8 text-[12px] md:text-[12px]"
+            className="pl-8 text-sm md:text-sm"
           />
         </div>
-        <Button size="sm" onClick={() => abrir()}>
+        <Button onClick={() => abrir()}>
           <Plus /> Novo contato
         </Button>
       </PageHeader>
 
-      <div className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
+      <div className="page-body grid gap-4 md:grid-flow-col md:auto-cols-[minmax(200px,1fr)] md:items-start md:overflow-x-auto">
         {ETAPAS.map((col) => {
           const items = leads.filter((l) => l.etapa === col.id).sort((a, b) => b.criadoEm.localeCompare(a.criadoEm))
           const soma = items.reduce((s, l) => s + (l.valor ?? 0), 0)
@@ -171,17 +171,17 @@ export default function CRM() {
               }}
               onDrop={(e) => onDrop(e, col.id)}
               className={cn(
-                "flex min-w-0 flex-col rounded-[3px] border border-t-[3px] bg-muted/40 transition-colors",
+                "flex min-w-0 flex-col rounded-xl border bg-muted transition-colors",
                 overCol === col.id && "border-primary bg-primary/5",
               )}
-              style={{ borderTopColor: col.cor }}
             >
               <header className="flex items-center justify-between gap-2 px-3 py-2">
                 <div className="min-w-0">
-                  <h2 className="truncate text-[13px] font-bold">
+                  <h2 className="text-sm font-semibold wrap-anywhere">
+                    <span aria-hidden className="mr-2 inline-block size-2.5 rounded-full" style={{ background: col.cor }} />
                     {col.label} <span className="font-normal text-muted-foreground">({items.length})</span>
                   </h2>
-                  <p className="text-[12px] font-bold" style={{ color: col.cor }}>
+                  <p className="mt-0.5 text-sm text-muted-foreground tabular-nums">
                     {money(soma)}
                   </p>
                 </div>
@@ -189,9 +189,9 @@ export default function CRM() {
                   <Plus />
                 </Button>
               </header>
-              <div className="flex max-h-[60vh] min-h-[80px] flex-col gap-2 overflow-y-auto px-2 pb-2 2xl:max-h-[calc(100vh-200px)]">
+              <div className="flex max-h-[60dvh] min-h-[80px] flex-col gap-2 overflow-y-auto px-2 pb-2 md:max-h-[calc(100dvh-260px)]">
                 {items.length === 0 && (
-                  <p className="rounded-[3px] border border-dashed px-2 py-4 text-center text-[12px] text-muted-foreground">
+                  <p className="rounded-lg border border-dashed px-2 py-4 text-center text-sm text-muted-foreground">
                     Arraste um contato para cá
                   </p>
                 )}
@@ -209,7 +209,7 @@ export default function CRM() {
                       setOverCol(null)
                     }}
                     className={cn(
-                      "cursor-grab rounded-[3px] border bg-background p-3 text-[12px] shadow-xs active:cursor-grabbing",
+                      "cursor-grab overflow-hidden rounded-xl border bg-card p-3 text-sm shadow-xs active:cursor-grabbing",
                       dragId === l.id && "opacity-50",
                     )}
                   >
@@ -217,7 +217,7 @@ export default function CRM() {
                       <button
                         type="button"
                         onClick={() => abrir(l)}
-                        className="min-w-0 flex-1 truncate text-left text-[13px] font-bold text-foreground hover:text-primary"
+                        className="min-w-0 flex-1 text-left wrap-anywhere text-sm font-semibold text-foreground hover:text-primary"
                       >
                         {l.nome}
                       </button>
@@ -248,10 +248,10 @@ export default function CRM() {
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </div>
-                    {l.interesse && <p className="truncate text-muted-foreground">{l.interesse}</p>}
+                    {l.interesse && <p className="wrap-anywhere text-muted-foreground">{l.interesse}</p>}
                     <div className="mt-1 flex flex-wrap items-center justify-between gap-x-2">
-                      <span className="font-bold text-primary">{l.valor ? money(l.valor) : "—"}</span>
-                      <span className="text-[11px] text-muted-foreground">{diasDesde(l.criadoEm)}</span>
+                      <span className="font-semibold text-primary">{l.valor ? money(l.valor) : "—"}</span>
+                      <span className="text-xs text-muted-foreground">{diasDesde(l.criadoEm)}</span>
                     </div>
                     {l.telefone && (
                       <a href={`tel:${l.telefone.replace(/[^\d+]/g, "")}`} className="mt-1 flex items-center gap-1 text-link hover:underline">
@@ -263,7 +263,7 @@ export default function CRM() {
                         const idx = ETAPAS.findIndex((e) => e.id === l.etapa)
                         const prox = idx >= 0 && idx < 3 ? ETAPAS[idx + 1] : undefined
                         return prox ? (
-                          <Button variant="outline" size="xs" className="min-w-0 text-[11px]" onClick={() => mover(l.id, prox.id)} title={`Mover para ${prox.label}`}>
+                          <Button variant="outline" size="xs" className="min-w-0 shrink text-xs" onClick={() => mover(l.id, prox.id)} title={`Mover para ${prox.label}`}>
                             <span className="truncate">{prox.label}</span> <ArrowRight />
                           </Button>
                         ) : (

@@ -63,18 +63,18 @@ function PreferenciasForm({ user, conta }: { user: Usuario; conta: Conta }) {
   return (
     <form onSubmit={salvar}>
       <PageHeader title="Preferências" subtitle="Seus dados e preferências da agenda" icon={<UserRound />}>
-        <Button type="submit" size="sm">
+        <Button type="submit">
           <Save /> Salvar
         </Button>
       </PageHeader>
 
-      <div className="grid max-w-4xl gap-3 p-4 lg:grid-cols-2">
-        <Card className="rounded-[3px]">
+      <div className="grid gap-4 page-body lg:grid-cols-2">
+        <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-[13px] font-bold">
+            <CardTitle className="flex items-center gap-2 text-sm font-semibold">
               <UserRound className="size-4 text-primary" /> Meus dados
             </CardTitle>
-            <CardDescription className="text-[12px]">Como você aparece no sistema.</CardDescription>
+            <CardDescription className="text-sm">Como você aparece no sistema.</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-3">
             <Field label="Nome" htmlFor="pref-nome">
@@ -85,19 +85,19 @@ function PreferenciasForm({ user, conta }: { user: Usuario; conta: Conta }) {
             </Field>
             <Field label="Profissional vinculado" htmlFor="pref-prest">
               <PrestadorSelect id="pref-prest" value={prestadorId} onChange={(v) => setPrestadorId(v || NENHUM)} allLabel="Nenhum" />
-              <span className="text-[11px] text-muted-foreground">
+              <span className="text-xs text-muted-foreground">
                 Usado como profissional padrão na agenda e nos documentos.
               </span>
             </Field>
           </CardContent>
         </Card>
 
-        <Card className="rounded-[3px]">
+        <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-[13px] font-bold">
+            <CardTitle className="flex items-center gap-2 text-sm font-semibold">
               <CalendarClock className="size-4 text-primary" /> Agenda
             </CardTitle>
-            <CardDescription className="text-[12px]">Valem para todos os usuários da clínica.</CardDescription>
+            <CardDescription className="text-sm">Valem para todos os usuários da clínica.</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-3">
             <Field label="Duração padrão da consulta" htmlFor="pref-duracao">
@@ -118,10 +118,10 @@ function PreferenciasForm({ user, conta }: { user: Usuario; conta: Conta }) {
                 />
               </Field>
             </div>
-            {horarioInvalido && <p className="text-[12px] text-destructive">O fim do expediente deve ser depois do início.</p>}
+            {horarioInvalido && <p className="text-sm text-destructive">O fim do expediente deve ser depois do início.</p>}
             <Field label="Prazo para retorno (dias)" htmlFor="pref-prazo">
               <Input id="pref-prazo" type="number" min={1} step={1} value={prazo} onChange={(e) => setPrazo(e.target.value)} />
-              <span className="text-[11px] text-muted-foreground">
+              <span className="text-xs text-muted-foreground">
                 Pacientes sem consulta há mais tempo que isso aparecem como "retorno" na mala direta.
               </span>
             </Field>

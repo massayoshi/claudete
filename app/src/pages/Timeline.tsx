@@ -207,16 +207,16 @@ export default function Timeline() {
       <PageHeader title="Timeline do paciente" subtitle="Histórico completo de atendimentos, finanças, anotações e arquivos" icon={<History />}>
         {paciente && (
           <>
-            <Button variant="outline" size="sm" onClick={() => navigate("/app/pacientes/" + paciente.id)}>
+            <Button variant="outline" onClick={() => navigate("/app/pacientes/" + paciente.id)}>
               <UserRound /> Abrir paciente
             </Button>
-            <Button variant="outline" size="sm" onClick={imprimir}>
+            <Button variant="outline" onClick={imprimir}>
               <Printer /> Imprimir
             </Button>
-            <Button variant="outline" size="sm" onClick={() => fileRef.current?.click()}>
+            <Button variant="outline" onClick={() => fileRef.current?.click()}>
               <Upload /> Novo arquivo
             </Button>
-            <Button size="sm" onClick={() => setNota(true)}>
+            <Button onClick={() => setNota(true)}>
               <Plus /> Nova anotação
             </Button>
           </>
@@ -224,7 +224,7 @@ export default function Timeline() {
       </PageHeader>
       <input ref={fileRef} type="file" className="hidden" onChange={onArquivo} />
 
-      <div className="flex flex-col gap-3 p-4">
+      <div className="flex flex-col gap-4 page-body">
         <div className="flex flex-wrap items-end gap-3">
           <Field label="Paciente" htmlFor="tl-pac" className="w-full max-w-md">
             <PacienteSelect id="tl-pac" value={paciente ? pacienteId : ""} onChange={escolherPaciente} />
@@ -232,7 +232,7 @@ export default function Timeline() {
         </div>
 
         {!paciente ? (
-          <div className="rounded-[3px] border bg-background">
+          <div className="overflow-hidden rounded-xl border bg-card">
             <EmptyState text="Selecione um paciente para ver a timeline." />
           </div>
         ) : (
@@ -249,7 +249,7 @@ export default function Timeline() {
                 ))}
               </div>
             )}
-            <div className="rounded-[3px] border bg-background p-4">
+            <div className="overflow-hidden rounded-xl border bg-card p-4">
               {eventos.length === 0 ? (
                 <EmptyState text="Nenhum registro para este paciente ainda.">
                   <Button size="sm" variant="outline" onClick={() => setNota(true)}>
@@ -292,28 +292,29 @@ function EventoItem({ e, futuro }: { e: Evento; futuro: boolean }) {
       </span>
       <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-3 gap-y-1">
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-x-2 text-[11px] text-muted-foreground">
-            <span className="font-bold text-foreground">
+          <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+            <span className="font-semibold text-foreground">
               {dateBR(data)}
               {e.hora ? ` · ${e.hora}` : ""}
             </span>
             <span>{weekdayBR(data, "short")}</span>
             <span>· {t.label}</span>
-            {futuro && <span className="font-bold text-primary">· futuro</span>}
+            {futuro && <span className="font-semibold text-primary">· futuro</span>}
             {h?.usuario && <span>· por {h.usuario}</span>}
           </div>
-          <p className="text-[13px] font-bold break-words text-foreground">{e.titulo}</p>
-          {e.detalhe && <p className="text-[12px] break-words whitespace-pre-wrap text-muted-foreground">{e.detalhe}</p>}
+          <p className="text-sm font-semibold break-words text-foreground">{e.titulo}</p>
+          {e.detalhe && <p className="text-sm break-words whitespace-pre-wrap text-muted-foreground">{e.detalhe}</p>}
           {h?.tipo === "arquivo" && h.arquivoDados && (
             <div className="mt-1.5">
               {ehImagem ? (
                 <a href={h.arquivoDados} download={h.arquivoNome ?? h.titulo} title="Baixar imagem">
-                  <img src={h.arquivoDados} alt={h.titulo} className="max-h-40 max-w-full rounded-[3px] border object-contain" />
+                  <img src={h.arquivoDados} alt={h.titulo} className="max-h-40 max-w-full rounded-lg border object-contain" />
                 </a>
               ) : (
                 <Button
                   variant="outline"
                   size="sm"
+                  className="h-auto min-h-8 max-w-full py-1 text-left whitespace-normal wrap-anywhere"
                   render={<a href={h.arquivoDados} download={h.arquivoNome ?? h.titulo} />}
                   nativeButton={false}
                 >
@@ -381,16 +382,16 @@ function NotaDialog({ open, pacienteId, onClose }: { open: boolean; pacienteId: 
           </DialogHeader>
           <div className="grid gap-3 sm:grid-cols-3">
             <Field label="Título" htmlFor="nt-tit" className="sm:col-span-2">
-              <Input id="nt-tit" value={titulo} onChange={(e) => setTitulo(e.target.value)} placeholder="Ex.: Contato telefônico" className="h-8 text-[13px]" />
+              <Input id="nt-tit" value={titulo} onChange={(e) => setTitulo(e.target.value)} placeholder="Ex.: Contato telefônico" />
             </Field>
             <Field label="Data" htmlFor="nt-data">
-              <Input id="nt-data" type="date" value={data} onChange={(e) => setData(e.target.value)} className="h-8 text-[13px]" />
+              <Input id="nt-data" type="date" value={data} onChange={(e) => setData(e.target.value)} />
             </Field>
             <Field label="Anotação" htmlFor="nt-txt" className="sm:col-span-3">
-              <Textarea id="nt-txt" value={texto} onChange={(e) => setTexto(e.target.value)} rows={5} className="text-[13px]" />
+              <Textarea id="nt-txt" value={texto} onChange={(e) => setTexto(e.target.value)} rows={5} className="text-sm" />
             </Field>
           </div>
-          {erro && <p className="text-[12px] text-destructive">{erro}</p>}
+          {erro && <p className="text-sm text-destructive">{erro}</p>}
           <DialogFooter>
             <DialogClose render={<Button type="button" variant="outline">Cancelar</Button>} />
             <Button type="submit">Salvar</Button>

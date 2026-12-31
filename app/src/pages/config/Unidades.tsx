@@ -10,7 +10,7 @@ const UFS = [
 ]
 
 const COLUNAS: ColunaCrud<Unidade>[] = [
-  { key: "nome", label: "Nome", required: true, full: true, className: "font-bold" },
+  { key: "nome", label: "Nome", required: true, full: true, className: "font-semibold" },
   { key: "endereco", label: "Endereço", full: true, hideOnMobile: true, placeholder: "Rua, número, complemento" },
   { key: "bairro", label: "Bairro", hideOnMobile: true },
   { key: "cidade", label: "Cidade" },
@@ -29,7 +29,7 @@ export default function Unidades() {
   return (
     <div>
       <PageHeader title="Unidades" subtitle={`${db.unidades.length} unidade(s) de atendimento`} icon={<Building />} />
-      <div className="p-4">
+      <div className="page-body">
         <CrudTabela<Unidade>
           columns={COLUNAS}
           rows={rows}

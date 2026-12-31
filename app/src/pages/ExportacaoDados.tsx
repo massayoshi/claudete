@@ -4,7 +4,12 @@ import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { EmptyState, PageHeader } from "@/components/common"
+import {
+  EmptyState,
+  ItemMovel,
+  ListaMovel,
+  PageHeader,
+} from "@/components/common"
 import { exportBackup, registrarAuditoria, toISODate, todayISO, useDB, type DB } from "@/lib/db"
 import { age, dateBR } from "@/lib/format"
 import { downloadCSV, downloadText, slug, type CSVValue } from "@/lib/csv"
@@ -112,6 +117,7 @@ type MovCaixa = { data: string; tipo: string; situacao: string; quem: string; de
 const CONJUNTOS: Conjunto[] = [
   conj("pac-completo", "Pacientes", "Pacientes — dados completos", (db) => [...db.pacientes].sort((a, b) => a.nome.localeCompare(b.nome)), (db) => [
     ["Nome", (p) => p.nome],
+    ["Nome preferido", (p) => p.nomePreferido ?? ""],
     ["Nascimento", (p) => d(p.nascimento)],
     ["Idade", (p) => age(p.nascimento) ?? ""],
     ["Sexo", (p) => SEXO[p.sexo ?? ""] ?? ""],
@@ -259,16 +265,16 @@ export default function ExportacaoDados() {
   return (
     <div>
       <PageHeader title="Exportação de dados" subtitle="Baixe seus dados em planilhas (CSV) ou gere um backup completo" icon={<FileDown />}>
-        <Button size="sm" variant="outline" onClick={backup}>
+        <Button variant="outline" onClick={backup}>
           <DatabaseBackup /> Backup completo
         </Button>
       </PageHeader>
 
-      <div className="grid gap-3 p-4 md:grid-cols-[260px_minmax(0,1fr)]">
-        <nav aria-label="Conjuntos de dados" className="rounded-[3px] border bg-background">
+      <div className="grid gap-4 page-body pb-4! md:grid-cols-[260px_minmax(0,1fr)]">
+        <nav aria-label="Conjuntos de dados" className="overflow-hidden rounded-xl border bg-card">
           {grupos.map(([g, cs]) => (
             <div key={g} className="border-b last:border-b-0">
-              <p className="bg-panel px-3 py-1.5 text-[11px] font-bold tracking-wide text-label uppercase">{g}</p>
+              <p className="bg-panel px-3 py-1.5 text-xs font-medium text-label">{g}</p>
               <ul>
                 {cs.map((c) => (
                   <li key={c.id}>
@@ -280,8 +286,8 @@ export default function ExportacaoDados() {
                       }}
                       aria-current={c.id === sel ? "true" : undefined}
                       className={cn(
-                        "w-full px-3 py-1.5 text-left text-[12px] hover:bg-muted",
-                        c.id === sel && "bg-accent font-bold text-accent-foreground hover:bg-accent",
+                        "w-full px-3 py-1.5 text-left text-sm hover:bg-muted",
+                        c.id === sel && "bg-accent font-semibold text-accent-foreground hover:bg-accent",
                       )}
                     >
                       {c.titulo}
@@ -294,11 +300,11 @@ export default function ExportacaoDados() {
         </nav>
 
         <div className="flex min-w-0 flex-col gap-3">
-          <Card className="rounded-[3px]">
+          <Card>
             <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2">
               <div className="min-w-0">
-                <CardTitle className="text-[14px] font-bold">{atual.titulo}</CardTitle>
-                <p className="text-[12px] text-muted-foreground">
+                <CardTitle className="text-sm font-semibold">{atual.titulo}</CardTitle>
+                <p className="text-sm text-muted-foreground">
                   <b className="text-foreground">{dados.length}</b> registro(s) · {campos.length} campo(s)
                 </p>
               </div>
@@ -312,48 +318,61 @@ export default function ExportacaoDados() {
               </div>
             </CardHeader>
             <CardContent>
-              <p className="mb-2 text-[12px] font-bold text-label">Campos exportados</p>
+              <p className="mb-2 text-sm font-semibold text-label">Campos exportados</p>
               <ul className="flex flex-wrap gap-1">
                 {campos.map((c) => (
-                  <li key={c} className="rounded-[3px] border bg-muted px-2 py-0.5 text-[11px]">
+                  <li key={c} className="rounded-lg border bg-muted px-2 py-0.5 text-xs">
                     {c}
                   </li>
                 ))}
               </ul>
-              <p className="mt-3 text-[11px] text-muted-foreground">
+              <p className="mt-3 text-xs text-muted-foreground">
                 Arquivo CSV separado por ponto e vírgula, pronto para abrir no Excel ou em outras planilhas.
               </p>
             </CardContent>
           </Card>
 
           {preview && (
-            <div className="min-w-0 rounded-[3px] border bg-background">
-              <p className="border-b px-3 py-2 text-[12px] text-muted-foreground">
+            <div className="min-w-0 overflow-hidden rounded-xl border bg-card">
+              <p className="border-b px-3 py-2 text-sm text-muted-foreground">
                 Pré-visualização: {Math.min(50, dados.length)} de {dados.length} registro(s)
               </p>
               {dados.length === 0 ? (
                 <EmptyState text="Nenhum registro." />
               ) : (
-                <Table className="text-[12px]">
-                  <TableHeader>
-                    <TableRow>
-                      {campos.map((c) => (
-                        <TableHead key={c} className="whitespace-nowrap">{c}</TableHead>
-                      ))}
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {dados.slice(0, 50).map((r, i) => (
-                      <TableRow key={i}>
-                        {r.map((v, j) => (
-                          <TableCell key={j} className={cn("max-w-[260px] truncate", typeof v === "number" && "text-right")}>
-                            {show(v)}
-                          </TableCell>
+                <>
+                  <div className="hidden lg:block">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          {campos.map((c) => (
+                            <TableHead key={c} className="whitespace-nowrap">{c}</TableHead>
+                          ))}
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {dados.slice(0, 50).map((r, i) => (
+                          <TableRow key={i}>
+                            {r.map((v, j) => (
+                              <TableCell key={j} className={cn("max-w-[260px] truncate", typeof v === "number" && "text-right")} title={typeof v === "string" ? v : undefined}>
+                                {show(v)}
+                              </TableCell>
+                            ))}
+                          </TableRow>
                         ))}
-                      </TableRow>
+                      </TableBody>
+                    </Table>
+                  </div>
+                  <ListaMovel>
+                    {dados.slice(0, 50).map((r, i) => (
+                      <ItemMovel
+                        key={i}
+                        titulo={`${campos[0]}: ${show(r[0]) || "—"}`}
+                        detalhe={r.map((v, j) => j > 0 && show(v) && <span key={j} className="block">{campos[j]}: {show(v)}</span>)}
+                      />
                     ))}
-                  </TableBody>
-                </Table>
+                  </ListaMovel>
+                </>
               )}
             </div>
           )}

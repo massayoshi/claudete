@@ -6,7 +6,17 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { EmptyState, Field, PageHeader, StatTile, StatusPill, escapeHTML, printHTML } from "@/components/common"
+import {
+  EmptyState,
+  escapeHTML,
+  Field,
+  ItemMovel,
+  ListaMovel,
+  PageHeader,
+  printHTML,
+  StatTile,
+  StatusPill,
+} from "@/components/common"
 import { toISODate, useDB } from "@/lib/db"
 import { dateBR, money, parseISO, weekdayBR } from "@/lib/format"
 import { cn } from "@/lib/utils"
@@ -158,17 +168,17 @@ export default function FluxoCaixa() {
   return (
     <div>
       <PageHeader title="Fluxo de caixa" subtitle={periodoLabel} icon={<TrendingUp />}>
-        <Button size="sm" variant="outline" onClick={imprimir} disabled={!validRange}>
+        <Button variant="outline" onClick={imprimir} disabled={!validRange}>
           <Printer /> Imprimir
         </Button>
       </PageHeader>
 
-      <div className="flex flex-col gap-3 p-4">
+      <div className="flex flex-col gap-4 page-body">
         <div className="flex flex-wrap items-end gap-3">
           <Tabs value={modo} onValueChange={(v) => setModo(v as "mes" | "periodo")}>
             <TabsList>
-              <TabsTrigger value="mes" className="text-[12px]">Mês</TabsTrigger>
-              <TabsTrigger value="periodo" className="text-[12px]">Período</TabsTrigger>
+              <TabsTrigger value="mes">Mês</TabsTrigger>
+              <TabsTrigger value="periodo">Período</TabsTrigger>
             </TabsList>
           </Tabs>
           {modo === "mes" ? (
@@ -176,7 +186,7 @@ export default function FluxoCaixa() {
               <Button variant="outline" size="icon-sm" aria-label="Mês anterior" title="Mês anterior" onClick={() => setOffset((o) => o - 1)}>
                 <ChevronLeft />
               </Button>
-              <span className="min-w-[150px] text-center text-[13px] font-bold">{mesLabel(mesRange.from)}</span>
+              <span className="min-w-[150px] text-center text-sm font-semibold">{mesLabel(mesRange.from)}</span>
               <Button variant="outline" size="icon-sm" aria-label="Próximo mês" title="Próximo mês" onClick={() => setOffset((o) => o + 1)}>
                 <ChevronRight />
               </Button>
@@ -189,20 +199,20 @@ export default function FluxoCaixa() {
           ) : (
             <div className="flex flex-wrap items-end gap-2">
               <Field label="De" htmlFor="fc-from" className="w-[150px]">
-                <Input id="fc-from" type="date" value={cFrom} onChange={(e) => setCFrom(e.target.value)} className="h-8 text-[12px]" />
+                <Input id="fc-from" type="date" value={cFrom} onChange={(e) => setCFrom(e.target.value)} />
               </Field>
               <Field label="Até" htmlFor="fc-to" className="w-[150px]">
-                <Input id="fc-to" type="date" value={cTo} onChange={(e) => setCTo(e.target.value)} className="h-8 text-[12px]" />
+                <Input id="fc-to" type="date" value={cTo} onChange={(e) => setCTo(e.target.value)} />
               </Field>
             </div>
           )}
-          <label className="flex h-8 items-center gap-2 text-[12px] text-muted-foreground">
+          <label className="flex h-9 items-center gap-2 text-sm text-muted-foreground">
             <Checkbox checked={incluirPrevistos} onCheckedChange={(c) => setIncluirPrevistos(!!c)} />
             Incluir previstos (em aberto) na tabela e no gráfico
           </label>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 max-sm:[&>:last-child:nth-child(odd)]:col-span-2">
           <StatTile label="Entradas (recebidas)" value={money(entradas)} icon={<ArrowDownCircle />} tone="ok" />
           <StatTile label="Saídas (pagas)" value={money(saidas)} icon={<ArrowUpCircle />} tone="bad" />
           <StatTile label="Saldo do período" value={money(entradas - saidas)} icon={<Scale />} tone={entradas - saidas < 0 ? "bad" : "info"} />
@@ -220,127 +230,187 @@ export default function FluxoCaixa() {
 
         <Tabs defaultValue="dias" className="gap-3">
           <TabsList>
-            <TabsTrigger value="dias" className="text-[12px]">Por dia</TabsTrigger>
-            <TabsTrigger value="movs" className="text-[12px]">Movimentações ({movs.length})</TabsTrigger>
+            <TabsTrigger value="dias">Por dia</TabsTrigger>
+            <TabsTrigger value="movs">Movimentações ({movs.length})</TabsTrigger>
           </TabsList>
 
           <TabsContent value="dias">
-            <div className="rounded-[3px] border bg-background">
+            <div className="overflow-hidden rounded-xl border bg-card">
               {dias.length === 0 ? (
                 <EmptyState text="Nenhuma movimentação no período." />
               ) : (
-                <Table className="text-[13px]">
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead className="w-8" />
-                      <TableHead>Data</TableHead>
-                      <TableHead className="text-right">Entradas</TableHead>
-                      <TableHead className="text-right">Saídas</TableHead>
-                      <TableHead className="text-right">Saldo do dia</TableHead>
-                      <TableHead className="text-right">Saldo acumulado</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    <TableRow className="text-muted-foreground hover:bg-transparent">
-                      <TableCell />
-                      <TableCell colSpan={4} className="text-[12px]">Saldo anterior a {dateBR(from)} (realizado)</TableCell>
-                      <TableCell className={cn("text-right", saldoAnterior < 0 && "text-destructive")}>{money(saldoAnterior)}</TableCell>
-                    </TableRow>
+                <>
+                  <div className="hidden md:block">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead className="w-8" />
+                          <TableHead>Data</TableHead>
+                          <TableHead className="text-right">Entradas</TableHead>
+                          <TableHead className="text-right">Saídas</TableHead>
+                          <TableHead className="text-right">Saldo do dia</TableHead>
+                          <TableHead className="text-right">Saldo acumulado</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        <TableRow className="text-muted-foreground hover:bg-transparent">
+                          <TableCell />
+                          <TableCell colSpan={4} className="text-sm">Saldo anterior a {dateBR(from)} (realizado)</TableCell>
+                          <TableCell className={cn("text-right", saldoAnterior < 0 && "text-destructive")}>{money(saldoAnterior)}</TableCell>
+                        </TableRow>
+                        {dias.map((d) => {
+                          const open = abertos.has(d.data)
+                          return (
+                            <React.Fragment key={d.data}>
+                              <TableRow className="cursor-pointer" onClick={() => toggle(d.data)} aria-expanded={open}>
+                                <TableCell>
+                                  <ChevronDown className={cn("size-4 text-muted-foreground transition-transform", !open && "-rotate-90")} />
+                                </TableCell>
+                                <TableCell>
+                                  <span className="font-semibold">{dateBR(d.data)}</span>{" "}
+                                  <span className="text-xs text-muted-foreground">{weekdayBR(d.data, "short")}</span>
+                                </TableCell>
+                                <TableCell className="text-right text-success">{d.entradas ? money(d.entradas) : "—"}</TableCell>
+                                <TableCell className="text-right text-destructive">{d.saidas ? money(d.saidas) : "—"}</TableCell>
+                                <TableCell className={cn("text-right font-semibold", d.saldo < 0 ? "text-destructive" : "text-success")}>{money(d.saldo)}</TableCell>
+                                <TableCell className={cn("text-right font-semibold", d.acumulado < 0 && "text-destructive")}>{money(d.acumulado)}</TableCell>
+                              </TableRow>
+                              {open &&
+                                d.movs.map((m) => (
+                                  <TableRow key={m.id} className="bg-muted/30 text-sm hover:bg-muted/40">
+                                    <TableCell />
+                                    <TableCell colSpan={3} className="whitespace-normal wrap-anywhere">
+                                      <TipoPill m={m} /> {m.quem && <b>{m.quem}</b>}
+                                      {m.quem && " — "}
+                                      {m.descricao}
+                                      {m.forma && <span className="text-muted-foreground"> · {m.forma}</span>}
+                                    </TableCell>
+                                    <TableCell className={cn("text-right", m.tipo === "entrada" ? "text-success" : "text-destructive")}>
+                                      {m.tipo === "saida" ? "−" : "+"}
+                                      {money(m.valor)}
+                                    </TableCell>
+                                    <TableCell />
+                                  </TableRow>
+                                ))}
+                            </React.Fragment>
+                          )
+                        })}
+                      </TableBody>
+                      <TableFooter>
+                        <TableRow className="text-sm">
+                          <TableCell />
+                          <TableCell className="font-semibold">Total ({dias.length} dia(s))</TableCell>
+                          <TableCell className="text-right font-semibold text-success">{money(totEnt)}</TableCell>
+                          <TableCell className="text-right font-semibold text-destructive">{money(totSai)}</TableCell>
+                          <TableCell className={cn("text-right font-semibold", totEnt - totSai < 0 && "text-destructive")}>{money(totEnt - totSai)}</TableCell>
+                          <TableCell className="text-right font-semibold">{money(saldoAnterior + totEnt - totSai)}</TableCell>
+                        </TableRow>
+                      </TableFooter>
+                    </Table>
+                  </div>
+                  <ListaMovel
+                    ate="md"
+                    rodape={
+                      <span className="flex flex-col gap-1">
+                        <span>Total ({dias.length} dia(s)): <b className="text-success">{money(totEnt)}</b> − <b className="text-destructive">{money(totSai)}</b></span>
+                        <span>Saldo acumulado <b>{money(saldoAnterior + totEnt - totSai)}</b></span>
+                      </span>
+                    }
+                  >
+                    <li className="flex justify-between gap-3 px-4 py-3 text-sm text-muted-foreground">
+                      <span>Saldo anterior a {dateBR(from)}</span>
+                      <span className={cn("shrink-0 tabular-nums", saldoAnterior < 0 && "text-destructive")}>{money(saldoAnterior)}</span>
+                    </li>
                     {dias.map((d) => {
                       const open = abertos.has(d.data)
                       return (
-                        <React.Fragment key={d.data}>
-                          <TableRow className="cursor-pointer" onClick={() => toggle(d.data)} aria-expanded={open}>
-                            <TableCell>
-                              <ChevronDown className={cn("size-4 text-muted-foreground transition-transform", !open && "-rotate-90")} />
-                            </TableCell>
-                            <TableCell>
-                              <span className="font-bold">{dateBR(d.data)}</span>{" "}
-                              <span className="text-[11px] text-muted-foreground">{weekdayBR(d.data, "short")}</span>
-                            </TableCell>
-                            <TableCell className="text-right text-success">{d.entradas ? money(d.entradas) : "—"}</TableCell>
-                            <TableCell className="text-right text-destructive">{d.saidas ? money(d.saidas) : "—"}</TableCell>
-                            <TableCell className={cn("text-right font-bold", d.saldo < 0 ? "text-destructive" : "text-success")}>{money(d.saldo)}</TableCell>
-                            <TableCell className={cn("text-right font-bold", d.acumulado < 0 && "text-destructive")}>{money(d.acumulado)}</TableCell>
-                          </TableRow>
-                          {open &&
-                            d.movs.map((m) => (
-                              <TableRow key={m.id} className="bg-muted/30 text-[12px] hover:bg-muted/40">
-                                <TableCell />
-                                <TableCell colSpan={3} className="max-w-[360px] truncate">
-                                  <TipoPill m={m} /> {m.quem && <b>{m.quem}</b>}
-                                  {m.quem && " — "}
-                                  {m.descricao}
-                                  {m.forma && <span className="text-muted-foreground"> · {m.forma}</span>}
-                                </TableCell>
-                                <TableCell className={cn("text-right", m.tipo === "entrada" ? "text-success" : "text-destructive")}>
-                                  {m.tipo === "saida" ? "−" : "+"}
-                                  {money(m.valor)}
-                                </TableCell>
-                                <TableCell />
-                              </TableRow>
-                            ))}
-                        </React.Fragment>
+                        <li key={d.data} className="text-sm">
+                          <button type="button" onClick={() => toggle(d.data)} aria-expanded={open} className="flex w-full items-start gap-3 px-4 py-3 text-left">
+                            <ChevronDown className={cn("mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform", !open && "-rotate-90")} />
+                            <span className="min-w-0 flex-1">
+                              <span className="font-semibold">{dateBR(d.data)}</span>{" "}
+                              <span className="text-xs text-muted-foreground">{weekdayBR(d.data, "short")}</span>
+                              <span className="block text-muted-foreground">
+                                {[d.entradas && `Entradas ${money(d.entradas)}`, d.saidas && `Saídas ${money(d.saidas)}`].filter(Boolean).join(" · ")}
+                              </span>
+                              <span className="block text-muted-foreground">Acumulado {money(d.acumulado)}</span>
+                            </span>
+                            <span className={cn("shrink-0 font-semibold tabular-nums", d.saldo < 0 ? "text-destructive" : "text-success")}>{money(d.saldo)}</span>
+                          </button>
+                          {open && (
+                            <ul className="divide-y border-t bg-muted/30 pl-7">
+                              {d.movs.map((m) => (
+                                <ItemMovel key={m.id} {...movMovel(m)} />
+                              ))}
+                            </ul>
+                          )}
+                        </li>
                       )
                     })}
-                  </TableBody>
-                  <TableFooter>
-                    <TableRow className="text-[12px]">
-                      <TableCell />
-                      <TableCell className="font-bold">Total ({dias.length} dia(s))</TableCell>
-                      <TableCell className="text-right font-bold text-success">{money(totEnt)}</TableCell>
-                      <TableCell className="text-right font-bold text-destructive">{money(totSai)}</TableCell>
-                      <TableCell className={cn("text-right font-bold", totEnt - totSai < 0 && "text-destructive")}>{money(totEnt - totSai)}</TableCell>
-                      <TableCell className="text-right font-bold">{money(saldoAnterior + totEnt - totSai)}</TableCell>
-                    </TableRow>
-                  </TableFooter>
-                </Table>
+                  </ListaMovel>
+                </>
               )}
             </div>
           </TabsContent>
 
           <TabsContent value="movs">
-            <div className="rounded-[3px] border bg-background">
+            <div className="overflow-hidden rounded-xl border bg-card">
               {movs.length === 0 ? (
                 <EmptyState text="Nenhuma movimentação no período." />
               ) : (
-                <Table className="text-[13px]">
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Data</TableHead>
-                      <TableHead>Tipo</TableHead>
-                      <TableHead>Paciente / fornecedor</TableHead>
-                      <TableHead>Descrição</TableHead>
-                      <TableHead>Forma</TableHead>
-                      <TableHead className="text-right">Valor</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
+                <>
+                  <div className="hidden lg:block">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Data</TableHead>
+                          <TableHead>Tipo</TableHead>
+                          <TableHead>Paciente / fornecedor</TableHead>
+                          <TableHead>Descrição</TableHead>
+                          <TableHead>Forma</TableHead>
+                          <TableHead className="text-right">Valor</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {movs.map((m) => (
+                          <TableRow key={m.id} className={cn(m.previsto && "text-muted-foreground")}>
+                            <TableCell>{dateBR(m.data)}</TableCell>
+                            <TableCell>
+                              <TipoPill m={m} />
+                            </TableCell>
+                            <TableCell className="min-w-[160px] whitespace-normal wrap-anywhere">{m.quem || "—"}</TableCell>
+                            <TableCell className="max-w-[260px] truncate" title={m.descricao}>{m.descricao}</TableCell>
+                            <TableCell className="text-sm">{m.forma || "—"}</TableCell>
+                            <TableCell className={cn("text-right font-semibold", m.tipo === "entrada" ? "text-success" : "text-destructive")}>
+                              {m.tipo === "saida" ? "−" : "+"}
+                              {money(m.valor)}
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                      <TableFooter>
+                        <TableRow className="text-sm">
+                          <TableCell colSpan={5}>
+                            Entradas <b className="text-success">{money(totEnt)}</b> · Saídas <b className="text-destructive">{money(totSai)}</b>
+                          </TableCell>
+                          <TableCell className={cn("text-right font-semibold", totEnt - totSai < 0 && "text-destructive")}>{money(totEnt - totSai)}</TableCell>
+                        </TableRow>
+                      </TableFooter>
+                    </Table>
+                  </div>
+                  <ListaMovel
+                    rodape={
+                      <span className="flex flex-wrap justify-between gap-x-3">
+                        <span>Entradas <b className="text-success">{money(totEnt)}</b> · Saídas <b className="text-destructive">{money(totSai)}</b></span>
+                        <b className={cn(totEnt - totSai < 0 && "text-destructive")}>{money(totEnt - totSai)}</b>
+                      </span>
+                    }
+                  >
                     {movs.map((m) => (
-                      <TableRow key={m.id} className={cn(m.previsto && "text-muted-foreground")}>
-                        <TableCell>{dateBR(m.data)}</TableCell>
-                        <TableCell>
-                          <TipoPill m={m} />
-                        </TableCell>
-                        <TableCell className="max-w-[200px] truncate">{m.quem || "—"}</TableCell>
-                        <TableCell className="max-w-[260px] truncate" title={m.descricao}>{m.descricao}</TableCell>
-                        <TableCell className="text-[12px]">{m.forma || "—"}</TableCell>
-                        <TableCell className={cn("text-right font-bold", m.tipo === "entrada" ? "text-success" : "text-destructive")}>
-                          {m.tipo === "saida" ? "−" : "+"}
-                          {money(m.valor)}
-                        </TableCell>
-                      </TableRow>
+                      <ItemMovel key={m.id} {...movMovel(m, true)} />
                     ))}
-                  </TableBody>
-                  <TableFooter>
-                    <TableRow className="text-[12px]">
-                      <TableCell colSpan={5}>
-                        Entradas <b className="text-success">{money(totEnt)}</b> · Saídas <b className="text-destructive">{money(totSai)}</b>
-                      </TableCell>
-                      <TableCell className={cn("text-right font-bold", totEnt - totSai < 0 && "text-destructive")}>{money(totEnt - totSai)}</TableCell>
-                    </TableRow>
-                  </TableFooter>
-                </Table>
+                  </ListaMovel>
+                </>
               )}
             </div>
           </TabsContent>
@@ -348,6 +418,26 @@ export default function FluxoCaixa() {
       </div>
     </div>
   )
+}
+
+/** One movement in the phone lists. */
+function movMovel(m: Mov, comData = false) {
+  return {
+    titulo: m.quem || m.descricao,
+    detalhe: (
+      <>
+        {m.quem && <span className="block">{m.descricao}</span>}
+        {[comData && dateBR(m.data), m.forma].filter(Boolean).join(" · ")}
+      </>
+    ),
+    valor: (
+      <span className={m.tipo === "entrada" ? "text-success" : "text-destructive"}>
+        {m.tipo === "saida" ? "−" : "+"}
+        {money(m.valor)}
+      </span>
+    ),
+    status: <TipoPill m={m} />,
+  }
 }
 
 function TipoPill({ m }: { m: Mov }) {
@@ -420,9 +510,9 @@ function Grafico({ from, to, movs }: { from: string; to: string; movs: Mov[] }) 
   const titulo = { dia: "por dia", semana: "por semana", mes: "por mês" }[escala]
 
   return (
-    <Card className="rounded-[3px]">
+    <Card>
       <CardHeader>
-        <CardTitle className="text-[13px] font-bold">Entradas × saídas {titulo}</CardTitle>
+        <CardTitle className="text-sm font-semibold">Entradas × saídas {titulo}</CardTitle>
       </CardHeader>
       <CardContent>
         <div className="flex h-[170px] items-end gap-px sm:gap-0.5" role="img" aria-label={`Gráfico de entradas e saídas ${titulo}`}>
@@ -435,11 +525,11 @@ function Grafico({ from, to, movs }: { from: string; to: string; movs: Mov[] }) 
                 <div className="w-[45%] max-w-4 rounded-t-[2px] bg-primary" style={{ height: `${(b.entradas / max) * 100}%` }} />
                 <div className="w-[45%] max-w-4 rounded-t-[2px] bg-destructive/70" style={{ height: `${(b.saidas / max) * 100}%` }} />
               </div>
-              <span className="h-3 text-[10px] leading-3 text-muted-foreground">{i % step === 0 ? b.label : ""}</span>
+              <span className="h-3 text-xs leading-3 text-muted-foreground">{i % step === 0 ? b.label : ""}</span>
             </div>
           ))}
         </div>
-        <div className="mt-2 flex flex-wrap gap-4 text-[11px] text-muted-foreground">
+        <div className="mt-2 flex flex-wrap gap-4 text-xs text-muted-foreground">
           <span className="flex items-center gap-1"><span className="size-2 rounded-full bg-primary" /> Entradas</span>
           <span className="flex items-center gap-1"><span className="size-2 rounded-full bg-destructive/70" /> Saídas</span>
           <span>Maior valor: {money(max === 1 && list.every((b) => !b.entradas && !b.saidas) ? 0 : max)}</span>

@@ -110,19 +110,19 @@ export function PeriodoFilter({
   return (
     <div className="flex flex-wrap items-end gap-2">
       <Field label={`${label} de`} htmlFor="per-from" className="w-[150px]">
-        <Input id="per-from" type="date" value={from} onChange={(e) => onChange(e.target.value, to)} className="h-8 text-[12px]" />
+        <Input id="per-from" type="date" value={from} onChange={(e) => onChange(e.target.value, to)} />
       </Field>
       <Field label="até" htmlFor="per-to" className="w-[150px]">
-        <Input id="per-to" type="date" value={to} onChange={(e) => onChange(from, e.target.value)} className="h-8 text-[12px]" />
+        <Input id="per-to" type="date" value={to} onChange={(e) => onChange(from, e.target.value)} />
       </Field>
       <div className="flex flex-wrap gap-1">
-        <Button size="sm" variant={active(esteMes) ? "secondary" : "outline"} onClick={() => onChange(esteMes.from, esteMes.to)}>
+        <Button variant={active(esteMes) ? "secondary" : "outline"} onClick={() => onChange(esteMes.from, esteMes.to)}>
           Este mês
         </Button>
-        <Button size="sm" variant={active(proxMes) ? "secondary" : "outline"} onClick={() => onChange(proxMes.from, proxMes.to)}>
+        <Button variant={active(proxMes) ? "secondary" : "outline"} onClick={() => onChange(proxMes.from, proxMes.to)}>
           Próximo mês
         </Button>
-        <Button size="sm" variant={!from && !to ? "secondary" : "outline"} onClick={() => onChange("", "")}>
+        <Button variant={!from && !to ? "secondary" : "outline"} onClick={() => onChange("", "")}>
           Tudo
         </Button>
       </div>
@@ -180,13 +180,13 @@ export function BaixaDialog({
           </DialogHeader>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label={dataLabel} htmlFor="baixa-data">
-              <Input id="baixa-data" type="date" value={data} onChange={(e) => setData(e.target.value)} className="h-8 text-[13px]" />
+              <Input id="baixa-data" type="date" value={data} onChange={(e) => setData(e.target.value)} />
             </Field>
             <Field label="Forma de pagamento" htmlFor="baixa-forma">
               <SimpleSelect id="baixa-forma" value={forma} onChange={setForma} options={FORMAS_PAGAMENTO.map((f) => ({ value: f, label: f }))} />
             </Field>
           </div>
-          {erro && <p className="text-[12px] text-destructive">{erro}</p>}
+          {erro && <p className="text-sm text-destructive">{erro}</p>}
           <DialogFooter>
             <DialogClose render={<Button type="button" variant="outline">Cancelar</Button>} />
             <Button type="submit">Confirmar</Button>
@@ -204,7 +204,7 @@ export function ParcelasPreview({ total, n, vencimento }: { total: number; n: nu
   const ultimo = vencimento ? addMonthsISO(vencimento, n - 1) : ""
   const iguais = partes.every((p) => p === partes[0])
   return (
-    <p className={cn("text-[12px] text-muted-foreground")}>
+    <p className={cn("text-sm text-muted-foreground")}>
       {iguais ? `${n}× de ${money(partes[0])}` : `${n - 1}× de ${money(partes[0])} + 1× de ${money(partes[n - 1])}`}
       {ultimo && ` · última parcela em ${dateBR(ultimo)}`}
     </p>

@@ -15,7 +15,15 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { ConfirmDelete, EmptyState, Field, PageHeader, StatusPill } from "@/components/common"
+import {
+  ConfirmDelete,
+  EmptyState,
+  Field,
+  ItemMovel,
+  ListaMovel,
+  PageHeader,
+  StatusPill,
+} from "@/components/common"
 import { remove, uid, upsert, useDB, type Prestador } from "@/lib/db"
 import { matches } from "@/lib/format"
 import { cn } from "@/lib/utils"
@@ -53,33 +61,55 @@ export default function Prestadores() {
     toast.success("Profissional excluído.")
   }
 
+  const acoes = (p: Prestador) => (
+    <div className="flex justify-end gap-1">
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        aria-label="Editar"
+        title="Editar"
+        onClick={(e) => {
+          e.stopPropagation()
+          setEdit({ ...p })
+        }}
+      >
+        <Pencil />
+      </Button>
+      {(contagem.get(p.id) ?? 0) > 0 ? (
+        <ConfirmDeleteBlocked onClick={() => setBloqueado(p)} />
+      ) : (
+        <ConfirmDelete what={`o profissional "${p.nome}"`} onConfirm={() => excluir(p)} />
+      )}
+    </div>
+  )
+
   return (
     <div>
       <PageHeader title="Profissionais" subtitle={`${db.prestadores.filter((p) => p.ativo).length} ativos`} icon={<Stethoscope />}>
-        <Button size="sm" onClick={() => setEdit(novo())}>
+        <Button onClick={() => setEdit(novo())}>
           <Plus /> Novo profissional
         </Button>
       </PageHeader>
 
-      <div className="flex flex-col gap-3 p-4">
+      <div className="flex flex-col gap-4 page-body">
         <div className="flex flex-wrap items-center gap-3">
-          <div className="relative w-full sm:w-72">
+          <div className="relative w-full sm:w-80">
             <Search className="pointer-events-none absolute top-1/2 left-2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="Buscar por nome, CRO, especialidade…"
-              className="h-8 pl-8 text-[12px]"
+              className="pl-8"
               aria-label="Buscar profissionais"
             />
           </div>
-          <label className="flex items-center gap-2 text-[12px] text-muted-foreground">
+          <label className="flex items-center gap-2 text-sm text-muted-foreground">
             <Checkbox checked={mostrarInativos} onCheckedChange={(c) => setMostrarInativos(!!c)} />
             Mostrar inativos
           </label>
         </div>
 
-        <div className="rounded-[3px] border bg-background">
+        <div className="overflow-hidden rounded-xl border bg-card">
           {lista.length === 0 ? (
             <EmptyState text={q ? "Nenhum profissional encontrado." : "Nenhum profissional cadastrado."}>
               {!q && (
@@ -89,58 +119,60 @@ export default function Prestadores() {
               )}
             </EmptyState>
           ) : (
-            <Table className="text-[13px]">
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-8" />
-                  <TableHead>Nome</TableHead>
-                  <TableHead>Apelido</TableHead>
-                  <TableHead>CRO</TableHead>
-                  <TableHead>Especialidade</TableHead>
-                  <TableHead className="text-right">Agendamentos</TableHead>
-                  <TableHead>Situação</TableHead>
-                  <TableHead className="w-20 text-right">Ações</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
+            <>
+              <div className="hidden lg:block">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="w-8" />
+                      <TableHead>Nome</TableHead>
+                      <TableHead>Apelido</TableHead>
+                      <TableHead>CRO</TableHead>
+                      <TableHead>Especialidade</TableHead>
+                      <TableHead className="text-right">Agendamentos</TableHead>
+                      <TableHead>Situação</TableHead>
+                      <TableHead className="w-20 text-right">Ações</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {lista.map((p) => (
+                      <TableRow key={p.id} className={cn("cursor-pointer", !p.ativo && "opacity-60")} onClick={() => setEdit({ ...p })}>
+                        <TableCell>
+                          <span className="block size-3.5 rounded-full" style={{ background: p.cor }} />
+                        </TableCell>
+                        <TableCell className="font-semibold">{p.nome}</TableCell>
+                        <TableCell>{p.apelido}</TableCell>
+                        <TableCell>{p.cro}</TableCell>
+                        <TableCell>{p.especialidade}</TableCell>
+                        <TableCell className="text-right">{contagem.get(p.id) ?? 0}</TableCell>
+                        <TableCell>
+                          <StatusPill tone={p.ativo ? "ok" : "muted"}>{p.ativo ? "Ativo" : "Inativo"}</StatusPill>
+                        </TableCell>
+                        <TableCell className="text-right">{acoes(p)}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+              <ListaMovel>
                 {lista.map((p) => (
-                  <TableRow key={p.id} className={cn("cursor-pointer", !p.ativo && "opacity-60")} onClick={() => setEdit({ ...p })}>
-                    <TableCell>
-                      <span className="block size-3.5 rounded-full" style={{ background: p.cor }} />
-                    </TableCell>
-                    <TableCell className="font-bold">{p.nome}</TableCell>
-                    <TableCell>{p.apelido}</TableCell>
-                    <TableCell>{p.cro}</TableCell>
-                    <TableCell>{p.especialidade}</TableCell>
-                    <TableCell className="text-right">{contagem.get(p.id) ?? 0}</TableCell>
-                    <TableCell>
-                      <StatusPill tone={p.ativo ? "ok" : "muted"}>{p.ativo ? "Ativo" : "Inativo"}</StatusPill>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <div className="flex justify-end gap-1">
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label="Editar"
-                          title="Editar"
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            setEdit({ ...p })
-                          }}
-                        >
-                          <Pencil />
-                        </Button>
-                        {(contagem.get(p.id) ?? 0) > 0 ? (
-                          <ConfirmDeleteBlocked onClick={() => setBloqueado(p)} />
-                        ) : (
-                          <ConfirmDelete what={`o profissional "${p.nome}"`} onConfirm={() => excluir(p)} />
-                        )}
-                      </div>
-                    </TableCell>
-                  </TableRow>
+                  <ItemMovel
+                    key={p.id}
+                    inicio={<span className="mt-1 size-3.5 shrink-0 rounded-full" style={{ background: p.cor }} />}
+                    titulo={p.nome}
+                    detalhe={
+                      <>
+                        {[p.apelido, p.especialidade].filter(Boolean).join(" · ")}
+                        <span className="block">{[p.cro, `${contagem.get(p.id) ?? 0} agendamento(s)`].filter(Boolean).join(" · ")}</span>
+                      </>
+                    }
+                    status={<StatusPill tone={p.ativo ? "ok" : "muted"}>{p.ativo ? "Ativo" : "Inativo"}</StatusPill>}
+                    acoes={acoes(p)}
+                    onAbrir={() => setEdit({ ...p })}
+                  />
                 ))}
-              </TableBody>
-            </Table>
+              </ListaMovel>
+            </>
           )}
         </div>
       </div>
@@ -240,20 +272,20 @@ function PrestadorDialog({ item, onClose }: { item: Prestador | null; onClose: (
                 onChange={(e) => set("nome", e.target.value)}
                 autoFocus
                 aria-invalid={!!erro || undefined}
-                className="h-8 text-[13px]"
+               
               />
             </Field>
             <Field label="Apelido (exibido na agenda)" htmlFor="pr-apelido">
-              <Input id="pr-apelido" value={f.apelido} onChange={(e) => set("apelido", e.target.value)} placeholder="Ex.: Dra. Ana" className="h-8 text-[13px]" />
+              <Input id="pr-apelido" value={f.apelido} onChange={(e) => set("apelido", e.target.value)} placeholder="Ex.: Dra. Ana" />
             </Field>
             <Field label="CRO" htmlFor="pr-cro">
-              <Input id="pr-cro" value={f.cro ?? ""} onChange={(e) => set("cro", e.target.value)} className="h-8 text-[13px]" />
+              <Input id="pr-cro" value={f.cro ?? ""} onChange={(e) => set("cro", e.target.value)} />
             </Field>
             <Field label="Especialidade" htmlFor="pr-esp" className="sm:col-span-2">
-              <Input id="pr-esp" value={f.especialidade ?? ""} onChange={(e) => set("especialidade", e.target.value)} className="h-8 text-[13px]" />
+              <Input id="pr-esp" value={f.especialidade ?? ""} onChange={(e) => set("especialidade", e.target.value)} />
             </Field>
             <div className="flex flex-col gap-1 sm:col-span-2">
-              <Label className="text-[12px] font-bold text-label">Cor na agenda</Label>
+              <Label className="text-sm font-semibold text-label">Cor na agenda</Label>
               <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label="Cor na agenda">
                 {CORES_PRESTADOR.map((c) => (
                   <button
@@ -274,18 +306,18 @@ function PrestadorDialog({ item, onClose }: { item: Prestador | null; onClose: (
                   type="color"
                   value={f.cor}
                   onChange={(e) => set("cor", e.target.value)}
-                  className="h-8 w-12 cursor-pointer p-1"
+                  className="h-9 w-12 cursor-pointer p-1"
                   aria-label="Cor personalizada"
                   title="Cor personalizada"
                 />
               </div>
             </div>
-            <label className="flex items-center gap-2 text-[13px] sm:col-span-2">
+            <label className="flex items-center gap-2 text-sm sm:col-span-2">
               <Checkbox checked={f.ativo} onCheckedChange={(c) => set("ativo", !!c)} />
               Ativo (aparece na agenda e nas listas)
             </label>
           </div>
-          {erro && <p className="text-[12px] text-destructive">{erro}</p>}
+          {erro && <p className="text-sm text-destructive">{erro}</p>}
           <DialogFooter>
             <DialogClose render={<Button type="button" variant="outline">Cancelar</Button>} />
             <Button type="submit">Salvar</Button>

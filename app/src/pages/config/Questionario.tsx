@@ -22,7 +22,7 @@ function carregarPerguntasPadrao() {
 
 const COLUNAS: ColunaCrud<PerguntaAnamnese>[] = [
   { key: "ordem", label: "Nº", type: "number", required: true, className: "w-12" },
-  { key: "pergunta", label: "Pergunta", required: true, full: true, className: "font-bold" },
+  { key: "pergunta", label: "Pergunta", required: true, full: true, className: "font-semibold" },
   {
     key: "alerta",
     label: "Alerta",
@@ -47,8 +47,8 @@ export default function Questionario() {
   return (
     <div>
       <PageHeader title="Questionários de anamnese" subtitle="Perguntas do questionário de saúde dos pacientes" icon={<ClipboardList />} />
-      <div className="flex flex-col gap-3 p-4">
-        <p className="text-[12px] text-muted-foreground">
+      <div className="flex flex-col gap-4 page-body">
+        <p className="text-sm text-muted-foreground">
           {rows.length === 0
             ? "Nenhuma pergunta personalizada: a anamnese usa o questionário padrão do sistema. Carregue-o abaixo para editar."
             : "Perguntas marcadas com alerta destacam o paciente quando respondidas com “Sim”. Excluir uma pergunta não apaga as respostas já salvas."}

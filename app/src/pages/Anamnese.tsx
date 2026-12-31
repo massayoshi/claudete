@@ -5,16 +5,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
-import {
-  ConfirmDelete,
-  EmptyState,
-  Field,
-  PacienteSelect,
-  PageHeader,
-  StatusPill,
-  escapeHTML,
-  printHTML,
-} from "@/components/common"
+import { AlertaSaude, ConfirmDelete, EmptyState, escapeHTML, Field, PacienteSelect, PageHeader, printHTML } from "@/components/common"
 import { remove, todayISO, uid, upsert, useDB, type Anamnese as AnamneseT, type RespostaAnamnese } from "@/lib/db"
 import { age, dateBR } from "@/lib/format"
 import { navigate, useQuery } from "@/lib/router"
@@ -30,12 +21,12 @@ export default function AnamnesePage() {
     <div>
       <PageHeader title="Anamnese" subtitle="Questionário de saúde do paciente" icon={<ClipboardList />}>
         {paciente && (
-          <Button variant="outline" size="sm" onClick={() => navigate("/app/pacientes/" + paciente.id)}>
+          <Button variant="outline" onClick={() => navigate("/app/pacientes/" + paciente.id)}>
             <UserRound /> Abrir paciente
           </Button>
         )}
       </PageHeader>
-      <div className="flex flex-col gap-3 p-4">
+      <div className="flex flex-col gap-4 page-body">
         <div className="flex flex-wrap items-end gap-2">
           <Field label="Paciente" htmlFor="anam-pac" className="w-full max-w-md">
             <PacienteSelect
@@ -48,7 +39,7 @@ export default function AnamnesePage() {
         {paciente ? (
           <AnamneseEditor pacienteId={paciente.id} />
         ) : (
-          <div className="rounded-[3px] border bg-background">
+          <div className="overflow-hidden rounded-xl border bg-card">
             <EmptyState text="Selecione um paciente para preencher ou consultar a anamnese." />
           </div>
         )}
@@ -168,27 +159,27 @@ ${alertasHTML}
         {alertas.length > 0 && (
           <div
             role="alert"
-            className="flex flex-col gap-2 rounded-[3px] border border-destructive/40 bg-destructive/5 p-3 text-[13px]"
+            className="flex flex-col gap-2 rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm"
           >
-            <span className="flex items-center gap-2 font-bold text-destructive">
+            <span className="flex items-center gap-2 font-semibold text-destructive">
               <AlertTriangle className="size-4" /> Atenção: condições de saúde relevantes
             </span>
             <div className="flex flex-wrap gap-1.5">
               {alertas.map((a) => (
-                <StatusPill key={a.label} tone="bad">
+                <AlertaSaude key={a.label}>
                   {a.label}
                   {a.obs ? `: ${a.obs}` : ""}
-                </StatusPill>
+                </AlertaSaude>
               ))}
             </div>
           </div>
         )}
 
-        <Card className="rounded-[3px]">
+        <Card>
           <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
             <div className="min-w-0">
-              <CardTitle className="text-[13px] font-bold">Questionário de saúde</CardTitle>
-              <p className="text-[12px] text-muted-foreground">
+              <CardTitle className="text-sm font-semibold">Questionário de saúde</CardTitle>
+              <p className="text-sm text-muted-foreground">
                 {carregada
                   ? `${alterado ? "Baseado na" : "Exibindo"} anamnese de ${dateBR(carregada.data)}${alterado ? " (alterações não salvas)" : ""}`
                   : alterado
@@ -219,7 +210,7 @@ ${alertasHTML}
                 return (
                   <li key={p.id} className={cn("flex flex-col gap-2 px-4 py-2", destaque && "bg-destructive/5")}>
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className={cn("min-w-0 flex-1 basis-56 text-[13px]", destaque && "font-bold text-destructive")}>
+                      <span className={cn("min-w-0 flex-1 basis-56 text-sm", destaque && "font-semibold text-destructive")}>
                         <span className="mr-1 text-muted-foreground">{idx + 1}.</span>
                         {p.texto}
                       </span>
@@ -239,7 +230,7 @@ ${alertasHTML}
                           size="sm"
                           variant={r?.resp === "nao" ? "secondary" : "outline"}
                           aria-pressed={r?.resp === "nao"}
-                          className={cn("w-14", r?.resp === "nao" && "border-foreground/20 font-bold")}
+                          className={cn("w-14", r?.resp === "nao" && "border-foreground/20 font-semibold")}
                           onClick={() => setResp(p.id, "nao")}
                         >
                           Não
@@ -252,7 +243,7 @@ ${alertasHTML}
                         onChange={(e) => setObs(p.id, e.target.value)}
                         placeholder="Detalhes (qual, desde quando, dosagem...)"
                         aria-label={`Detalhes: ${p.texto}`}
-                        className="h-7 text-[12px]"
+                        className="h-7 text-sm"
                       />
                     )}
                   </li>
@@ -269,7 +260,7 @@ ${alertasHTML}
                     setObservacoes(e.target.value)
                     setAlterado(true)
                   }}
-                  className="text-[13px]"
+                  className="text-sm"
                 />
               </Field>
               <div className="mt-3 flex justify-end">
@@ -282,15 +273,15 @@ ${alertasHTML}
         </Card>
       </div>
 
-      <Card className="h-fit rounded-[3px]">
+      <Card className="h-fit">
         <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-[13px] font-bold">
+          <CardTitle className="flex items-center gap-2 text-sm font-semibold">
             <History className="size-4 text-primary" /> Histórico
           </CardTitle>
         </CardHeader>
         <CardContent className="px-0">
           {historico.length === 0 ? (
-            <p className="px-4 text-[12px] text-muted-foreground">Nenhuma anamnese salva para este paciente.</p>
+            <p className="px-4 text-sm text-muted-foreground">Nenhuma anamnese salva para este paciente.</p>
           ) : (
             <ul className="divide-y border-y">
               {historico.map((a, i) => {
@@ -303,10 +294,10 @@ ${alertasHTML}
                       onClick={() => carregar(a)}
                       className="flex min-w-0 flex-1 flex-col px-4 py-2 text-left hover:bg-muted"
                     >
-                      <span className={cn("text-[13px]", ativa && "font-bold text-primary")}>
-                        {dateBR(a.data)} {i === 0 && <span className="text-[11px] text-muted-foreground">(mais recente)</span>}
+                      <span className={cn("text-sm", ativa && "font-semibold text-primary")}>
+                        {dateBR(a.data)} {i === 0 && <span className="text-xs text-muted-foreground">(mais recente)</span>}
                       </span>
-                      <span className={cn("text-[11px]", n ? "text-destructive" : "text-muted-foreground")}>
+                      <span className={cn("text-xs", n ? "text-destructive" : "text-muted-foreground")}>
                         {n ? `${n} alerta${n > 1 ? "s" : ""}` : "Sem alertas"}
                       </span>
                     </button>

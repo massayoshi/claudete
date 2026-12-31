@@ -72,7 +72,7 @@ export function AlterarSenhaDialog({
           <Field label="Confirme a nova senha" htmlFor="s-conf">
             <Input id="s-conf" type="password" autoComplete="new-password" value={conf} onChange={(e) => setConf(e.target.value)} />
           </Field>
-          {erro && <p role="alert" className="text-[12px] font-bold text-destructive">{erro}</p>}
+          {erro && <p role="alert" className="text-sm font-semibold text-destructive">{erro}</p>}
         </form>
         <DialogFooter>
           {!forced && (

@@ -8,7 +8,15 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, Di
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { ConfirmDelete, Field, PageHeader, SimpleSelect, StatusPill } from "@/components/common"
+import {
+  ConfirmDelete,
+  Field,
+  ItemMovel,
+  ListaMovel,
+  PageHeader,
+  SimpleSelect,
+  StatusPill,
+} from "@/components/common"
 import {
   DEMO_LOGIN,
   DEMO_SENHA,
@@ -45,7 +53,7 @@ export default function OpcoesConta() {
   return (
     <div>
       <PageHeader title="Opções da conta" subtitle="Dados da clínica, usuários e backup" icon={<Building2 />} />
-      <div className="grid gap-3 p-4 xl:grid-cols-2">
+      <div className="grid gap-4 page-body lg:grid-cols-2">
         <DadosClinica key={JSON.stringify(db.conta)} conta={db.conta} />
         <Usuarios usuarios={db.usuarios} perfis={db.perfis} meId={meId} />
         <Backup />
@@ -86,14 +94,14 @@ function DadosClinica({ conta }: { conta: Conta }) {
   }
 
   return (
-    <Card className="rounded-[3px]">
+    <Card>
       <form onSubmit={salvar} className="contents">
         <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2">
           <div>
-            <CardTitle className="flex items-center gap-2 text-[13px] font-bold">
+            <CardTitle className="flex items-center gap-2 text-sm font-semibold">
               <Building2 className="size-4 text-primary" /> Dados da clínica
             </CardTitle>
-            <CardDescription className="text-[12px]">Aparecem no cabeçalho de receitas, atestados e mensagens.</CardDescription>
+            <CardDescription className="text-sm">Aparecem no cabeçalho de receitas, atestados e mensagens.</CardDescription>
           </div>
           <Button type="submit" size="sm">
             <Save /> Salvar
@@ -213,89 +221,124 @@ function Usuarios({ usuarios, perfis, meId }: { usuarios: Usuario[]; perfis: Per
     }
   }
 
+  const acoes = (u: Usuario) => {
+    const eu = u.id === meId
+    return (
+      <div className="flex justify-end gap-1">
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label={`Redefinir senha de ${u.nome}`}
+          title="Redefinir senha"
+          onClick={() => setReset({ user: u })}
+        >
+          <KeyRound />
+        </Button>
+        {eu ? (
+          <span className="size-7" />
+        ) : (
+          <ConfirmDelete what={`o usuário "${u.nome}"`} onConfirm={() => excluir(u)} />
+        )}
+      </div>
+    )
+  }
+  const perfil = (u: Usuario) =>
+    u.admin ? (
+      <span className="text-muted-foreground">Administrador</span>
+    ) : (
+      <SimpleSelect
+        value={u.perfilId && perfis.some((p) => p.id === u.perfilId) ? u.perfilId : ""}
+        onChange={(v) => trocarPerfil(u, v)}
+        options={opcoesPerfil}
+        placeholder="Sem perfil (acesso total)"
+        className="h-7 w-full text-sm"
+      />
+    )
+
   return (
-    <Card className="min-w-0 rounded-[3px] xl:row-span-2">
+    <Card className="order-last min-w-0 lg:col-span-2">
       <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2">
         <div>
-          <CardTitle className="flex items-center gap-2 text-[13px] font-bold">
+          <CardTitle className="flex items-center gap-2 text-sm font-semibold">
             <Users className="size-4 text-primary" /> Usuários
           </CardTitle>
-          <CardDescription className="text-[12px]">Quem pode entrar no sistema. Administradores acessam esta tela.</CardDescription>
+          <CardDescription className="text-sm">Quem pode entrar no sistema. Administradores acessam esta tela.</CardDescription>
         </div>
         <Button size="sm" onClick={abrirNovo}>
           <Plus /> Novo usuário
         </Button>
       </CardHeader>
       <CardContent className="px-0">
-        <Table className="text-[12px]">
-          <TableHeader>
-            <TableRow>
-              <TableHead className="pl-4">Nome</TableHead>
-              <TableHead>Login</TableHead>
-              <TableHead className="text-center">Admin</TableHead>
-              <TableHead>Perfil</TableHead>
-              <TableHead className="pr-4 text-right">Ações</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
+          <div className="hidden lg:block">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="pl-4">Nome</TableHead>
+                  <TableHead>Login</TableHead>
+                  <TableHead className="text-center">Admin</TableHead>
+                  <TableHead>Perfil</TableHead>
+                  <TableHead className="pr-4 text-right">Ações</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {usuarios.map((u) => {
+                  const eu = u.id === meId
+                  return (
+                    <TableRow key={u.id}>
+                      <TableCell className="pl-4 whitespace-normal">
+                        <span className="font-semibold">{u.nome}</span>
+                        <span className="ml-1 inline-flex gap-1 align-middle">
+                          {eu && <StatusPill tone="info">você</StatusPill>}
+                          {u.senhaTemporaria && <StatusPill tone="warn">senha temporária</StatusPill>}
+                        </span>
+                      </TableCell>
+                      <TableCell className="whitespace-normal wrap-anywhere">{u.login}</TableCell>
+                      <TableCell className="text-center">
+                        <span className="inline-flex justify-center">
+                          <Checkbox
+                            checked={u.admin}
+                            onCheckedChange={(v) => toggleAdmin(u, !!v)}
+                            disabled={eu}
+                            aria-label={`Administrador: ${u.nome}`}
+                          />
+                        </span>
+                      </TableCell>
+                      <TableCell className="min-w-[150px]">{perfil(u)}</TableCell>
+                      <TableCell className="pr-4">{acoes(u)}</TableCell>
+                    </TableRow>
+                  )
+                })}
+              </TableBody>
+            </Table>
+          </div>
+          <ListaMovel>
             {usuarios.map((u) => {
               const eu = u.id === meId
               return (
-                <TableRow key={u.id}>
-                  <TableCell className="pl-4">
-                    <span className="font-bold">{u.nome}</span>
-                    <span className="ml-1 inline-flex gap-1 align-middle">
+                <ItemMovel
+                  key={u.id}
+                  titulo={u.nome}
+                  detalhe={
+                    <>
+                      {u.login}
+                      <label className="flex min-h-11 items-center gap-2 text-foreground">
+                        <Checkbox checked={u.admin} onCheckedChange={(v) => toggleAdmin(u, !!v)} disabled={eu} />
+                        Administrador
+                      </label>
+                      {!u.admin && perfil(u)}
+                    </>
+                  }
+                  status={
+                    <>
                       {eu && <StatusPill tone="info">você</StatusPill>}
                       {u.senhaTemporaria && <StatusPill tone="warn">senha temporária</StatusPill>}
-                    </span>
-                  </TableCell>
-                  <TableCell className="max-w-[220px] truncate">{u.login}</TableCell>
-                  <TableCell className="text-center">
-                    <span className="inline-flex justify-center">
-                      <Checkbox
-                        checked={u.admin}
-                        onCheckedChange={(v) => toggleAdmin(u, !!v)}
-                        disabled={eu}
-                        aria-label={`Administrador: ${u.nome}`}
-                      />
-                    </span>
-                  </TableCell>
-                  <TableCell className="min-w-[150px]">
-                    {u.admin ? (
-                      <span className="text-muted-foreground">Administrador</span>
-                    ) : (
-                      <SimpleSelect
-                        value={u.perfilId && perfis.some((p) => p.id === u.perfilId) ? u.perfilId : ""}
-                        onChange={(v) => trocarPerfil(u, v)}
-                        options={opcoesPerfil}
-                        placeholder="Sem perfil (acesso total)"
-                        className="h-7 w-full text-[12px]"
-                      />
-                    )}
-                  </TableCell>
-                  <TableCell className="pr-4">
-                    <div className="flex justify-end gap-1">
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label={`Redefinir senha de ${u.nome}`}
-                        title="Redefinir senha"
-                        onClick={() => setReset({ user: u })}
-                      >
-                        <KeyRound />
-                      </Button>
-                      {eu ? (
-                        <span className="size-7" />
-                      ) : (
-                        <ConfirmDelete what={`o usuário "${u.nome}"`} onConfirm={() => excluir(u)} />
-                      )}
-                    </div>
-                  </TableCell>
-                </TableRow>
+                    </>
+                  }
+                  acoes={acoes(u)}
+                />
               )
             })}
-          </TableBody>
-        </Table>
+          </ListaMovel>
       </CardContent>
 
       {/* New user */}
@@ -322,7 +365,7 @@ function Usuarios({ usuarios, perfis, meId }: { usuarios: Usuario[]; perfis: Per
                 placeholder="Mínimo de 6 caracteres"
               />
             </Field>
-            <Label className="flex items-center gap-2 text-[13px] font-normal">
+            <Label className="flex items-center gap-2 text-sm font-normal">
               <Checkbox checked={novo.admin} onCheckedChange={(v) => setNovo({ ...novo, admin: !!v })} />
               Administrador (acessa as opções da conta)
             </Label>
@@ -360,7 +403,7 @@ function Usuarios({ usuarios, perfis, meId }: { usuarios: Usuario[]; perfis: Per
           </DialogHeader>
           {reset?.temp && (
             <div className="flex items-center gap-2">
-              <code className="flex-1 rounded-[3px] border bg-muted px-3 py-2 text-center font-mono text-[18px] font-bold tracking-widest select-all">
+              <code className="flex-1 rounded-lg border bg-muted px-3 py-2 text-center font-mono text-xl font-semibold tracking-widest select-all">
                 {reset.temp}
               </code>
               <Button variant="outline" size="icon" aria-label="Copiar senha" onClick={() => copiar(reset.temp!)}>
@@ -429,12 +472,12 @@ function Backup() {
   }
 
   return (
-    <Card className="rounded-[3px]">
+    <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-[13px] font-bold">
+        <CardTitle className="flex items-center gap-2 text-sm font-semibold">
           <DatabaseBackup className="size-4 text-primary" /> Backup dos dados
         </CardTitle>
-        <CardDescription className="text-[12px]">
+        <CardDescription className="text-sm">
           Os dados ficam guardados <strong>somente neste navegador</strong>. Limpar os dados do navegador ou trocar de computador apaga tudo —
           baixe um backup com frequência.
         </CardDescription>
@@ -449,12 +492,12 @@ function Backup() {
           </Button>
           <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={escolher} aria-hidden tabIndex={-1} />
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[3px] border border-destructive/30 bg-destructive/5 p-3">
-          <p className="flex min-w-0 flex-1 items-start gap-2 text-[12px] text-muted-foreground">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3">
+          <p className="flex min-w-0 items-start gap-2 text-sm text-muted-foreground">
             <ShieldAlert className="mt-0.5 size-4 shrink-0 text-destructive" />
-            <span className="min-w-[180px]">Apaga todos os dados desta clínica e recria os dados de exemplo.</span>
+            <span className="min-w-0">Apaga todos os dados desta clínica e recria os dados de exemplo.</span>
           </p>
-          <Button size="sm" variant="destructive" className="h-auto min-h-7 py-1 whitespace-normal" onClick={() => setResetOpen(true)}>
+          <Button size="sm" variant="destructive" className="h-auto min-h-8 max-w-full shrink py-1 whitespace-normal" onClick={() => setResetOpen(true)}>
             <RotateCcw /> Apagar tudo e recomeçar com dados de exemplo
           </Button>
         </div>

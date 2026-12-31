@@ -60,7 +60,7 @@ test("front end data layer ↔ server ↔ PostgreSQL", { skip: !existsSync(bundl
     assert.equal(fe.getDB().conta.nomeClinica, "Clínica Teste")
 
     // what the screens do: create a patient, a receivable and a charge, then pay it
-    fe.upsert("pacientes", { id: "p1", nome: "Carla", ativo: true, criadoEm: "2026-12-30", cpf: "12345678909" })
+    fe.upsert("pacientes", { id: "p1", nome: "Carla", nomePreferido: "Cacá", ativo: true, criadoEm: "2026-12-30", cpf: "12345678909" })
     const cobId = fe.uuid()
     fe.updateDB((db: Record<string, unknown[]>) => ({
       ...db,
@@ -72,6 +72,7 @@ test("front end data layer ↔ server ↔ PostgreSQL", { skip: !existsSync(bundl
 
     let server = await fe.api("GET", "/data")
     assert.equal(server.pacientes[0].nome, "Carla")
+    assert.equal(server.pacientes[0].nomePreferido, "Cacá")
     assert.equal(server.receber[0].valor, 180)
     assert.equal(server.cobrancas[0].id, cobId)
     assert.equal(server.anamneses.length, 1)

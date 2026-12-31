@@ -18,7 +18,7 @@ export default function Taxas() {
   const rows = [...db.taxas].sort((a, b) => a.formaPagamento.localeCompare(b.formaPagamento))
 
   const columns: ColunaCrud<TaxaCobranca>[] = [
-    { key: "formaPagamento", label: "Forma de pagamento", type: "select", options: formas, required: true, full: true, className: "font-bold" },
+    { key: "formaPagamento", label: "Forma de pagamento", type: "select", options: formas, required: true, full: true, className: "font-semibold" },
     { key: "calculo", label: "Cálculo", type: "select", options: CALCULOS, required: true },
     {
       key: "valor",
@@ -34,8 +34,8 @@ export default function Taxas() {
   return (
     <div>
       <PageHeader title="Taxas de cobrança" subtitle="Taxas descontadas por forma de pagamento (cartões, boletos…)" icon={<Percent />} />
-      <div className="flex flex-col gap-3 p-4">
-        <p className="text-[12px] text-muted-foreground">
+      <div className="flex flex-col gap-4 page-body">
+        <p className="text-sm text-muted-foreground">
           As formas de pagamento vêm de Tabelas auxiliares → Formas de pagamento.
         </p>
         <CrudTabela<TaxaCobranca>

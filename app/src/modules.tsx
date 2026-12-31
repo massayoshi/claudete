@@ -107,7 +107,7 @@ export const GRUPOS: GrupoMenu[] = [
     id: "inicio",
     title: "Início",
     icon: <LayoutDashboard />,
-    modulos: [{ id: "dashboard", title: "Dashboards", icon: <BarChart3 />, component: Dashboard }],
+    modulos: [{ id: "dashboard", title: "Início", icon: <BarChart3 />, component: Dashboard }],
   },
   {
     id: "atendimento",

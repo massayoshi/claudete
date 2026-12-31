@@ -13,7 +13,17 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { ConfirmDelete, EmptyState, Field, PageHeader, PrestadorSelect, SimpleSelect, StatusPill } from "@/components/common"
+import {
+  ConfirmDelete,
+  EmptyState,
+  Field,
+  ItemMovel,
+  ListaMovel,
+  PageHeader,
+  PrestadorSelect,
+  SimpleSelect,
+  StatusPill,
+} from "@/components/common"
 import { remove, uid, upsert, useDB, type Convenio } from "@/lib/db"
 import { matches, money, parseMoney } from "@/lib/format"
 import { cn } from "@/lib/utils"
@@ -43,33 +53,50 @@ export default function Convenios() {
     .filter((c) => matches(c.nome, q) || matches(c.codigo, q) || matches(c.tabela, q))
     .sort((a, b) => Number(b.ativo) - Number(a.ativo) || a.nome.localeCompare(b.nome))
 
+  const acoes = (c: Convenio) => (
+    <div className="flex justify-end gap-1" onClick={(e) => e.stopPropagation()}>
+      <Button variant="ghost" size="icon-sm" title="Editar" aria-label="Editar" onClick={() => setEdit({ ...c })}>
+        <Pencil />
+      </Button>
+      {!emUso.has(c.id) && (
+        <ConfirmDelete
+          what={`o convênio "${c.nome}"`}
+          onConfirm={() => {
+            remove("convenios", c.id)
+            toast.success("Convênio excluído.")
+          }}
+        />
+      )}
+    </div>
+  )
+
   return (
     <div className="min-w-0">
       <PageHeader title="Convênios atendidos" subtitle={`${db.convenios.filter((c) => c.ativo).length} ativo(s)`} icon={<ShieldCheck />}>
-        <Button size="sm" onClick={() => setEdit(novo())}>
+        <Button onClick={() => setEdit(novo())}>
           <Plus /> Novo convênio
         </Button>
       </PageHeader>
 
-      <div className="flex flex-col gap-3 p-4">
+      <div className="flex flex-col gap-4 page-body">
         <div className="flex flex-wrap items-center gap-3">
-          <div className="relative w-full sm:w-72">
+          <div className="relative w-full sm:w-80">
             <Search className="pointer-events-none absolute top-1/2 left-2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="Buscar por operadora, código, tabela…"
-              className="h-8 pl-8 text-[12px]"
+              className="pl-8"
               aria-label="Buscar convênios"
             />
           </div>
-          <label className="flex items-center gap-2 text-[12px] text-muted-foreground">
+          <label className="flex items-center gap-2 text-sm text-muted-foreground">
             <Checkbox checked={inativos} onCheckedChange={(c) => setInativos(!!c)} />
             Visualizar inativos
           </label>
         </div>
 
-        <div className="overflow-x-auto rounded-[3px] border bg-background">
+        <div className="overflow-x-auto rounded-xl border bg-card">
           {lista.length === 0 ? (
             <EmptyState text={q ? "Nenhum convênio encontrado." : "Nenhum convênio cadastrado."}>
               {!q && (
@@ -79,55 +106,61 @@ export default function Convenios() {
               )}
             </EmptyState>
           ) : (
-            <Table className="text-[13px]">
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Operadora</TableHead>
-                  <TableHead>Código</TableHead>
-                  <TableHead>Tabela</TableHead>
-                  <TableHead className="text-right">Valor US</TableHead>
-                  <TableHead>Prestador</TableHead>
-                  <TableHead>Unidade</TableHead>
-                  <TableHead>Ativo</TableHead>
-                  <TableHead className="w-20 text-right">Ações</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
+            <>
+              <div className="hidden lg:block">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Operadora</TableHead>
+                      <TableHead>Código</TableHead>
+                      <TableHead>Tabela</TableHead>
+                      <TableHead className="text-right">Valor US</TableHead>
+                      <TableHead>Prestador</TableHead>
+                      <TableHead>Unidade</TableHead>
+                      <TableHead>Ativo</TableHead>
+                      <TableHead className="w-20 text-right">Ações</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {lista.map((c) => (
+                      <TableRow key={c.id} className={cn("cursor-pointer", !c.ativo && "opacity-60")} onClick={() => setEdit({ ...c })}>
+                        <TableCell className="min-w-[160px] whitespace-normal wrap-anywhere font-semibold">{c.nome}</TableCell>
+                        <TableCell>{c.codigo}</TableCell>
+                        <TableCell className="text-sm">{c.tabela}</TableCell>
+                        <TableCell className="text-right whitespace-nowrap">{c.valorUS ? money(c.valorUS) : <span className="text-muted-foreground">—</span>}</TableCell>
+                        <TableCell>{prestNome(c.prestadorId) || <span className="text-muted-foreground">Todos</span>}</TableCell>
+                        <TableCell className="text-sm">{unidNome(c.unidadeId) || <span className="text-muted-foreground">Todas</span>}</TableCell>
+                        <TableCell>
+                          <StatusPill tone={c.ativo ? "ok" : "muted"}>{c.ativo ? "Sim" : "Não"}</StatusPill>
+                        </TableCell>
+                        <TableCell className="text-right">{acoes(c)}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+              <ListaMovel>
                 {lista.map((c) => (
-                  <TableRow key={c.id} className={cn("cursor-pointer", !c.ativo && "opacity-60")} onClick={() => setEdit({ ...c })}>
-                    <TableCell className="max-w-[220px] truncate font-bold" title={c.nome}>{c.nome}</TableCell>
-                    <TableCell>{c.codigo}</TableCell>
-                    <TableCell className="text-[12px]">{c.tabela}</TableCell>
-                    <TableCell className="text-right whitespace-nowrap">{c.valorUS ? money(c.valorUS) : <span className="text-muted-foreground">—</span>}</TableCell>
-                    <TableCell>{prestNome(c.prestadorId) || <span className="text-muted-foreground">Todos</span>}</TableCell>
-                    <TableCell className="text-[12px]">{unidNome(c.unidadeId) || <span className="text-muted-foreground">Todas</span>}</TableCell>
-                    <TableCell>
-                      <StatusPill tone={c.ativo ? "ok" : "muted"}>{c.ativo ? "Sim" : "Não"}</StatusPill>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <div className="flex justify-end gap-1" onClick={(e) => e.stopPropagation()}>
-                        <Button variant="ghost" size="icon-sm" title="Editar" aria-label="Editar" onClick={() => setEdit({ ...c })}>
-                          <Pencil />
-                        </Button>
-                        {!emUso.has(c.id) && (
-                          <ConfirmDelete
-                            what={`o convênio "${c.nome}"`}
-                            onConfirm={() => {
-                              remove("convenios", c.id)
-                              toast.success("Convênio excluído.")
-                            }}
-                          />
-                        )}
-                      </div>
-                    </TableCell>
-                  </TableRow>
+                  <ItemMovel
+                    key={c.id}
+                    titulo={c.nome}
+                    detalhe={
+                      <>
+                        {[c.codigo && `Código ${c.codigo}`, c.tabela, c.valorUS && `US ${money(c.valorUS)}`].filter(Boolean).join(" · ")}
+                        <span className="block">{prestNome(c.prestadorId) || "Todos os profissionais"} · {unidNome(c.unidadeId) || "Todas as unidades"}</span>
+                      </>
+                    }
+                    status={<StatusPill tone={c.ativo ? "ok" : "muted"}>{c.ativo ? "Ativo" : "Inativo"}</StatusPill>}
+                    acoes={acoes(c)}
+                    onAbrir={() => setEdit({ ...c })}
+                  />
                 ))}
-              </TableBody>
-            </Table>
+              </ListaMovel>
+            </>
           )}
         </div>
         {lista.some((c) => emUso.has(c.id)) && (
-          <p className="text-[11px] text-muted-foreground">Convênios usados em tratamentos não podem ser excluídos; desative-os.</p>
+          <p className="text-xs text-muted-foreground">Convênios usados em tratamentos não podem ser excluídos; desative-os.</p>
         )}
       </div>
 
@@ -187,13 +220,13 @@ function ConvenioDialog({ item, onClose }: { item: Convenio | null; onClose: () 
           </DialogHeader>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Operadora *" htmlFor="cv-nome" className="sm:col-span-2">
-              <Input id="cv-nome" value={f.nome} onChange={(e) => set("nome", e.target.value)} autoFocus className="h-8 text-[13px]" />
+              <Input id="cv-nome" value={f.nome} onChange={(e) => set("nome", e.target.value)} autoFocus />
             </Field>
             <Field label="Código" htmlFor="cv-cod">
-              <Input id="cv-cod" value={f.codigo ?? ""} onChange={(e) => set("codigo", e.target.value)} className="h-8 text-[13px]" />
+              <Input id="cv-cod" value={f.codigo ?? ""} onChange={(e) => set("codigo", e.target.value)} />
             </Field>
             <Field label="Telefone" htmlFor="cv-tel">
-              <Input id="cv-tel" type="tel" value={f.telefone ?? ""} onChange={(e) => set("telefone", e.target.value)} className="h-8 text-[13px]" />
+              <Input id="cv-tel" type="tel" value={f.telefone ?? ""} onChange={(e) => set("telefone", e.target.value)} />
             </Field>
             <Field label="Tabela" htmlFor="cv-tab">
               <Input
@@ -202,7 +235,7 @@ function ConvenioDialog({ item, onClose }: { item: Convenio | null; onClose: () 
                 value={f.tabela ?? ""}
                 onChange={(e) => set("tabela", e.target.value)}
                 autoComplete="off"
-                className="h-8 text-[13px]"
+               
               />
               <datalist id="cv-tab-list">
                 {tabelas.map((t) => (
@@ -211,7 +244,7 @@ function ConvenioDialog({ item, onClose }: { item: Convenio | null; onClose: () 
               </datalist>
             </Field>
             <Field label="Valor US (R$)" htmlFor="cv-us">
-              <Input id="cv-us" inputMode="decimal" value={valorUS} onChange={(e) => setValorUS(e.target.value)} placeholder="0,00" className="h-8 text-[13px]" />
+              <Input id="cv-us" inputMode="decimal" value={valorUS} onChange={(e) => setValorUS(e.target.value)} placeholder="0,00" />
             </Field>
             <Field label="Prestador" htmlFor="cv-prest">
               <div className="flex gap-2">
@@ -232,12 +265,12 @@ function ConvenioDialog({ item, onClose }: { item: Convenio | null; onClose: () 
                 placeholder="Todas"
               />
             </Field>
-            <label className="flex items-center gap-2 text-[13px] sm:col-span-2">
+            <label className="flex items-center gap-2 text-sm sm:col-span-2">
               <Checkbox checked={f.ativo} onCheckedChange={(c) => set("ativo", !!c)} />
               Ativo
             </label>
           </div>
-          {erro && <p className="text-[12px] text-destructive">{erro}</p>}
+          {erro && <p className="text-sm text-destructive">{erro}</p>}
           <DialogFooter>
             <DialogClose render={<Button type="button" variant="outline">Cancelar</Button>} />
             <Button type="submit">Salvar</Button>

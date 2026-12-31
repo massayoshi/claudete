@@ -4,7 +4,14 @@ import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { EmptyState, Field, PageHeader, SimpleSelect } from "@/components/common"
+import {
+  EmptyState,
+  Field,
+  ItemMovel,
+  ListaMovel,
+  PageHeader,
+  SimpleSelect,
+} from "@/components/common"
 import { registrarAuditoria, toISODate, todayISO, useDB } from "@/lib/db"
 import { matches } from "@/lib/format"
 import { downloadCSV } from "@/lib/csv"
@@ -75,12 +82,12 @@ export default function Auditoria() {
   return (
     <div>
       <PageHeader title="Trilha de auditoria" subtitle="Registro das alterações feitas no sistema, da mais recente para a mais antiga" icon={<History />}>
-        <Button size="sm" variant="outline" onClick={exportar}>
+        <Button variant="outline" onClick={exportar}>
           <Download /> Exportar CSV
         </Button>
       </PageHeader>
 
-      <div className="flex flex-col gap-3 p-4">
+      <div className="flex flex-col gap-4 page-body">
         <div className="flex flex-wrap items-end gap-3">
           <Field label="Usuário" htmlFor="aud-usuario" className="w-full sm:w-[200px]">
             <SimpleSelect
@@ -99,48 +106,57 @@ export default function Auditoria() {
             />
           </Field>
           <Field label="De" htmlFor="aud-de" className="w-[150px]">
-            <Input id="aud-de" type="date" value={de} onChange={(e) => setDe(e.target.value)} className="h-8 text-[12px]" />
+            <Input id="aud-de" type="date" value={de} onChange={(e) => setDe(e.target.value)} />
           </Field>
           <Field label="Até" htmlFor="aud-ate" className="w-[150px]">
-            <Input id="aud-ate" type="date" value={ate} onChange={(e) => setAte(e.target.value)} className="h-8 text-[12px]" />
+            <Input id="aud-ate" type="date" value={ate} onChange={(e) => setAte(e.target.value)} />
           </Field>
           <Field label="Buscar" htmlFor="aud-busca" className="w-full sm:w-[260px]">
             <div className="relative">
               <Search className="pointer-events-none absolute top-1/2 left-2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input id="aud-busca" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Ocorrência, módulo ou usuário" className="h-8 pl-8 text-[12px]" />
+              <Input id="aud-busca" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Ocorrência, módulo ou usuário" className="pl-8" />
             </div>
           </Field>
         </div>
 
-        <p className="text-[12px] text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           <b className="text-foreground">{lista.length}</b> registro(s) encontrado(s)
           {lista.length > visiveis.length ? ` · exibindo ${visiveis.length}` : ""}
         </p>
 
-        <div className="min-w-0 rounded-[3px] border bg-background">
+        <div className="min-w-0 overflow-hidden rounded-xl border bg-card">
           {lista.length === 0 ? (
             <EmptyState text={db.auditoria.length ? "Nenhum registro corresponde aos filtros." : "Nenhuma alteração registrada ainda."} />
           ) : (
-            <Table className="text-[12px]">
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="whitespace-nowrap">Data/horário</TableHead>
-                  <TableHead>Usuário</TableHead>
-                  <TableHead>Módulo</TableHead>
-                  <TableHead>Ocorrência</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
+            <>
+              <div className="hidden lg:block">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="whitespace-nowrap">Data/horário</TableHead>
+                      <TableHead>Usuário</TableHead>
+                      <TableHead>Módulo</TableHead>
+                      <TableHead>Ocorrência</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {visiveis.map((a) => (
+                      <TableRow key={a.id}>
+                        <TableCell className="whitespace-nowrap">{dataHora(a.quando)}</TableCell>
+                        <TableCell className="whitespace-normal wrap-anywhere">{a.usuario || "—"}</TableCell>
+                        <TableCell className="whitespace-nowrap">{a.modulo}</TableCell>
+                        <TableCell className="whitespace-normal wrap-anywhere">{a.ocorrencia}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+              <ListaMovel>
                 {visiveis.map((a) => (
-                  <TableRow key={a.id}>
-                    <TableCell className="whitespace-nowrap">{dataHora(a.quando)}</TableCell>
-                    <TableCell className="max-w-[180px] truncate">{a.usuario || "—"}</TableCell>
-                    <TableCell className="whitespace-nowrap">{a.modulo}</TableCell>
-                    <TableCell className="max-w-[420px] truncate" title={a.ocorrencia}>{a.ocorrencia}</TableCell>
-                  </TableRow>
+                  <ItemMovel key={a.id} titulo={a.ocorrencia} detalhe={`${dataHora(a.quando)} · ${a.modulo}${a.usuario ? ` · ${a.usuario}` : ""}`} />
                 ))}
-              </TableBody>
-            </Table>
+              </ListaMovel>
+            </>
           )}
           {lista.length > visiveis.length && (
             <div className="flex justify-center border-t p-2">

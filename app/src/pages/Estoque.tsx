@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/dialog"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { ConfirmDelete, EmptyState, Field, PageHeader, SimpleSelect, StatTile, StatusPill } from "@/components/common"
+import { ConfirmDelete, EmptyState, Field, ItemMovel, ListaMovel, PageHeader, SimpleSelect, StatTile, StatusPill } from "@/components/common"
 import { todayISO, uid, updateDB, useDB, type MovEstoque, type Produto } from "@/lib/db"
 import { dateBR, matches, money, parseMoney } from "@/lib/format"
 import { cn } from "@/lib/utils"
@@ -72,15 +72,36 @@ export default function Estoque() {
     setTab("movs")
   }
 
+  const acoes = (p: Produto) => (
+    <div className="flex justify-end gap-1">
+      <Button variant="outline" size="sm" onClick={() => setMov({ produto: p, tipo: "entrada" })} title="Registrar entrada">
+        <ArrowDownToLine /> Entrada
+      </Button>
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={() => setMov({ produto: p, tipo: "saida" })}
+        disabled={p.quantidade <= 0}
+        title="Registrar saída"
+      >
+        <ArrowUpFromLine /> Saída
+      </Button>
+      <Button variant="ghost" size="icon-sm" title="Editar" aria-label="Editar" onClick={() => setEdit({ ...p })}>
+        <Pencil />
+      </Button>
+      <ConfirmDelete what={`o produto "${p.nome}" e todas as suas movimentações`} onConfirm={() => excluir(p)} />
+    </div>
+  )
+
   return (
     <div>
       <PageHeader title="Controle de estoque" subtitle={`${db.produtos.length} itens cadastrados`} icon={<Boxes />}>
-        <Button size="sm" onClick={() => setEdit(novo())}>
+        <Button onClick={() => setEdit(novo())}>
           <Plus /> Novo produto
         </Button>
       </PageHeader>
 
-      <div className="grid gap-3 p-4 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 page-body pb-4! sm:grid-cols-3 sm:gap-4 max-sm:[&>:last-child:nth-child(odd)]:col-span-2">
         <StatTile label="Itens cadastrados" value={db.produtos.length} icon={<Package />} onClick={() => { setTab("produtos"); setSoBaixo(false) }} />
         <StatTile
           label="Itens abaixo do mínimo"
@@ -95,26 +116,26 @@ export default function Estoque() {
         <StatTile label="Valor total em estoque" value={money(valorTotal)} icon={<DollarSign />} tone="ok" />
       </div>
 
-      <div className="px-4 pb-4">
+      <div className="page-body">
         <Tabs value={tab} onValueChange={(v) => setTab(String(v))} className="gap-3">
           <TabsList>
-            <TabsTrigger value="produtos" className="text-[12px]">Produtos</TabsTrigger>
-            <TabsTrigger value="movs" className="text-[12px]">Movimentações ({db.movimentos.length})</TabsTrigger>
+            <TabsTrigger value="produtos">Produtos</TabsTrigger>
+            <TabsTrigger value="movs">Movimentações ({db.movimentos.length})</TabsTrigger>
           </TabsList>
 
           <TabsContent value="produtos" className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center gap-3">
-              <div className="relative w-full sm:w-72">
+              <div className="relative w-full sm:w-80">
                 <Search className="pointer-events-none absolute top-1/2 left-2 size-4 -translate-y-1/2 text-muted-foreground" />
-                <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar produto…" className="h-8 pl-8 text-[12px]" aria-label="Buscar produto" />
+                <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar produto…" className="pl-8" aria-label="Buscar produto" />
               </div>
-              <label className="flex items-center gap-2 text-[12px] text-muted-foreground">
+              <label className="flex items-center gap-2 text-sm text-muted-foreground">
                 <Checkbox checked={soBaixo} onCheckedChange={(c) => setSoBaixo(!!c)} />
                 Só itens abaixo do mínimo
               </label>
             </div>
 
-            <div className="rounded-[3px] border bg-background">
+            <div className="overflow-hidden rounded-xl border bg-card">
               {lista.length === 0 ? (
                 <EmptyState text={db.produtos.length ? "Nenhum produto encontrado." : "Nenhum produto cadastrado."}>
                   {!db.produtos.length && (
@@ -124,71 +145,79 @@ export default function Estoque() {
                   )}
                 </EmptyState>
               ) : (
-                <Table className="text-[13px]">
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Produto</TableHead>
-                      <TableHead>Unidade</TableHead>
-                      <TableHead className="text-right">Quantidade</TableHead>
-                      <TableHead className="text-right">Mínimo</TableHead>
-                      <TableHead className="text-right">Custo unitário</TableHead>
-                      <TableHead className="text-right">Valor em estoque</TableHead>
-                      <TableHead>Situação</TableHead>
-                      <TableHead className="text-right">Ações</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {lista.map((p) => {
-                      const baixo = p.quantidade <= p.minimo
-                      return (
-                        <TableRow key={p.id}>
-                          <TableCell className="max-w-[260px] truncate font-bold" title={p.nome}>
-                            <button type="button" className="truncate text-left hover:underline" onClick={() => verHistorico(p)} title="Ver movimentações">
-                              {p.nome}
-                            </button>
-                          </TableCell>
-                          <TableCell>{p.unidade}</TableCell>
-                          <TableCell className={cn("text-right font-bold", baixo && "text-destructive")}>{qtd(p.quantidade)}</TableCell>
-                          <TableCell className="text-right">{qtd(p.minimo)}</TableCell>
-                          <TableCell className="text-right">{money(p.custo)}</TableCell>
-                          <TableCell className="text-right">{money(p.quantidade * p.custo)}</TableCell>
-                          <TableCell>
-                            {baixo ? <StatusPill tone="bad">Baixo</StatusPill> : <StatusPill tone="ok">OK</StatusPill>}
-                          </TableCell>
-                          <TableCell className="text-right">
-                            <div className="flex justify-end gap-1">
-                              <Button variant="outline" size="sm" onClick={() => setMov({ produto: p, tipo: "entrada" })} title="Registrar entrada">
-                                <ArrowDownToLine /> Entrada
-                              </Button>
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => setMov({ produto: p, tipo: "saida" })}
-                                disabled={p.quantidade <= 0}
-                                title="Registrar saída"
-                              >
-                                <ArrowUpFromLine /> Saída
-                              </Button>
-                              <Button variant="ghost" size="icon-sm" title="Editar" aria-label="Editar" onClick={() => setEdit({ ...p })}>
-                                <Pencil />
-                              </Button>
-                              <ConfirmDelete what={`o produto "${p.nome}" e todas as suas movimentações`} onConfirm={() => excluir(p)} />
-                            </div>
-                          </TableCell>
+                <>
+                  <div className="hidden lg:block">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Produto</TableHead>
+                          <TableHead className="text-right">Quantidade</TableHead>
+                          <TableHead className="text-right">Mínimo</TableHead>
+                          <TableHead className="text-right">Custo unitário</TableHead>
+                          <TableHead className="text-right">Valor em estoque</TableHead>
+                          <TableHead>Situação</TableHead>
+                          <TableHead className="text-right">Ações</TableHead>
                         </TableRow>
-                      )
-                    })}
-                  </TableBody>
-                  <TableFooter>
-                    <TableRow className="text-[12px]">
-                      <TableCell colSpan={5}>
-                        {lista.length} item(ns) · {lista.filter((p) => p.quantidade <= p.minimo).length} abaixo do mínimo
-                      </TableCell>
-                      <TableCell className="text-right font-bold">{money(lista.reduce((s, p) => s + p.quantidade * p.custo, 0))}</TableCell>
-                      <TableCell colSpan={2} />
-                    </TableRow>
-                  </TableFooter>
-                </Table>
+                      </TableHeader>
+                      <TableBody>
+                        {lista.map((p) => {
+                          const baixo = p.quantidade <= p.minimo
+                          return (
+                            <TableRow key={p.id}>
+                              <TableCell className="w-full max-w-0 truncate font-semibold" title={p.nome}>
+                                <button type="button" className="block max-w-full truncate text-left hover:underline" onClick={() => verHistorico(p)} title="Ver movimentações">
+                                  {p.nome}
+                                </button>
+                              </TableCell>
+                              <TableCell className={cn("text-right font-semibold", baixo && "text-destructive")}>{qtd(p.quantidade)} <span className="font-normal text-muted-foreground">{p.unidade}</span></TableCell>
+                              <TableCell className="text-right">{qtd(p.minimo)}</TableCell>
+                              <TableCell className="text-right">{money(p.custo)}</TableCell>
+                              <TableCell className="text-right">{money(p.quantidade * p.custo)}</TableCell>
+                              <TableCell>
+                                {baixo ? <StatusPill tone="bad">Baixo</StatusPill> : <StatusPill tone="ok">OK</StatusPill>}
+                              </TableCell>
+                              <TableCell className="text-right">
+                                {acoes(p)}
+                              </TableCell>
+                            </TableRow>
+                          )
+                        })}
+                      </TableBody>
+                      <TableFooter>
+                        <TableRow className="text-sm">
+                          <TableCell colSpan={4}>
+                            {lista.length} item(ns) · {lista.filter((p) => p.quantidade <= p.minimo).length} abaixo do mínimo
+                          </TableCell>
+                          <TableCell className="text-right font-semibold">{money(lista.reduce((s, p) => s + p.quantidade * p.custo, 0))}</TableCell>
+                          <TableCell colSpan={2} />
+                        </TableRow>
+                      </TableFooter>
+                    </Table>
+                  </div>
+                  <ListaMovel
+                    rodape={
+                      <span className="flex justify-between font-semibold">
+                        {lista.length} item(ns) <span>{money(lista.reduce((s, p) => s + p.quantidade * p.custo, 0))}</span>
+                      </span>
+                    }
+                  >
+                    {lista.map((p) => (
+                      <ItemMovel
+                        key={p.id}
+                        titulo={p.nome}
+                        onAbrir={() => verHistorico(p)}
+                        detalhe={
+                          <>
+                            Mínimo {qtd(p.minimo)} · {money(p.custo)} por {p.unidade}
+                          </>
+                        }
+                        valor={`${qtd(p.quantidade)} ${p.unidade}`}
+                        status={p.quantidade <= p.minimo ? <StatusPill tone="bad">Baixo</StatusPill> : <StatusPill tone="ok">OK</StatusPill>}
+                        acoes={acoes(p)}
+                      />
+                    ))}
+                  </ListaMovel>
+                </>
               )}
             </div>
           </TabsContent>
@@ -207,40 +236,68 @@ export default function Estoque() {
                 />
               </Field>
             </div>
-            <div className="rounded-[3px] border bg-background">
+            <div className="overflow-hidden rounded-xl border bg-card">
               {movimentos.length === 0 ? (
                 <EmptyState text="Nenhuma movimentação registrada." />
               ) : (
-                <Table className="text-[13px]">
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Data</TableHead>
-                      <TableHead>Produto</TableHead>
-                      <TableHead>Tipo</TableHead>
-                      <TableHead className="text-right">Quantidade</TableHead>
-                      <TableHead>Observação</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
+                <>
+                  <div className="hidden lg:block">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Data</TableHead>
+                          <TableHead>Produto</TableHead>
+                          <TableHead>Tipo</TableHead>
+                          <TableHead className="text-right">Quantidade</TableHead>
+                          <TableHead>Observação</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {movimentos.map((m) => {
+                          const p = prodById.get(m.produtoId)
+                          return (
+                            <TableRow key={m.id}>
+                              <TableCell>{dateBR(m.data)}</TableCell>
+                              <TableCell className="min-w-[160px] whitespace-normal wrap-anywhere">{p?.nome ?? "Produto removido"}</TableCell>
+                              <TableCell>
+                                {m.tipo === "entrada" ? <StatusPill tone="ok">Entrada</StatusPill> : <StatusPill tone="warn">Saída</StatusPill>}
+                              </TableCell>
+                              <TableCell className={cn("text-right font-semibold", m.tipo === "entrada" ? "text-success" : "text-destructive")}>
+                                {m.tipo === "entrada" ? "+" : "−"}
+                                {qtd(m.quantidade)} {p?.unidade}
+                              </TableCell>
+                              <TableCell className="max-w-[320px] truncate text-muted-foreground" title={m.obs}>{m.obs || "—"}</TableCell>
+                            </TableRow>
+                          )
+                        })}
+                      </TableBody>
+                    </Table>
+                  </div>
+                  <ListaMovel>
                     {movimentos.map((m) => {
                       const p = prodById.get(m.produtoId)
                       return (
-                        <TableRow key={m.id}>
-                          <TableCell>{dateBR(m.data)}</TableCell>
-                          <TableCell className="max-w-[240px] truncate">{p?.nome ?? "Produto removido"}</TableCell>
-                          <TableCell>
-                            {m.tipo === "entrada" ? <StatusPill tone="ok">Entrada</StatusPill> : <StatusPill tone="warn">Saída</StatusPill>}
-                          </TableCell>
-                          <TableCell className={cn("text-right font-bold", m.tipo === "entrada" ? "text-success" : "text-destructive")}>
-                            {m.tipo === "entrada" ? "+" : "−"}
-                            {qtd(m.quantidade)} {p?.unidade}
-                          </TableCell>
-                          <TableCell className="max-w-[320px] truncate text-muted-foreground" title={m.obs}>{m.obs || "—"}</TableCell>
-                        </TableRow>
+                        <ItemMovel
+                          key={m.id}
+                          titulo={p?.nome ?? "Produto removido"}
+                          detalhe={
+                            <>
+                              {dateBR(m.data)}
+                              {m.obs && <span className="block">{m.obs}</span>}
+                            </>
+                          }
+                          valor={
+                            <span className={m.tipo === "entrada" ? "text-success" : "text-destructive"}>
+                              {m.tipo === "entrada" ? "+" : "−"}
+                              {qtd(m.quantidade)} {p?.unidade}
+                            </span>
+                          }
+                          status={m.tipo === "entrada" ? <StatusPill tone="ok">Entrada</StatusPill> : <StatusPill tone="warn">Saída</StatusPill>}
+                        />
                       )
                     })}
-                  </TableBody>
-                </Table>
+                  </ListaMovel>
+                </>
               )}
             </div>
           </TabsContent>
@@ -319,10 +376,10 @@ function ProdutoDialog({ item, onClose }: { item: Produto | null; onClose: () =>
           </DialogHeader>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Nome *" htmlFor="pd-nome" className="sm:col-span-2">
-              <Input id="pd-nome" value={f.nome} onChange={(e) => set("nome", e.target.value)} placeholder="Ex.: Luvas de procedimento (cx)" className="h-8 text-[13px]" />
+              <Input id="pd-nome" value={f.nome} onChange={(e) => set("nome", e.target.value)} placeholder="Ex.: Luvas de procedimento (cx)" />
             </Field>
             <Field label="Unidade" htmlFor="pd-un">
-              <Input id="pd-un" list="pd-un-list" value={f.unidade} onChange={(e) => set("unidade", e.target.value)} className="h-8 text-[13px]" autoComplete="off" />
+              <Input id="pd-un" list="pd-un-list" value={f.unidade} onChange={(e) => set("unidade", e.target.value)} autoComplete="off" />
               <datalist id="pd-un-list">
                 {UNIDADES.map((u) => (
                   <option key={u} value={u} />
@@ -331,26 +388,26 @@ function ProdutoDialog({ item, onClose }: { item: Produto | null; onClose: () =>
             </Field>
             {isNovo ? (
               <Field label="Quantidade inicial" htmlFor="pd-qtd">
-                <Input id="pd-qtd" inputMode="decimal" value={f.quantidade} onChange={(e) => set("quantidade", e.target.value)} placeholder="0" className="h-8 text-[13px]" />
+                <Input id="pd-qtd" inputMode="decimal" value={f.quantidade} onChange={(e) => set("quantidade", e.target.value)} placeholder="0" />
               </Field>
             ) : (
               <Field label="Quantidade atual" htmlFor="pd-qtd">
-                <Input id="pd-qtd" value={qtd(item?.quantidade ?? 0)} disabled className="h-8 text-[13px]" />
+                <Input id="pd-qtd" value={qtd(item?.quantidade ?? 0)} disabled />
               </Field>
             )}
             <Field label="Estoque mínimo" htmlFor="pd-min">
-              <Input id="pd-min" inputMode="decimal" value={f.minimo} onChange={(e) => set("minimo", e.target.value)} placeholder="0" className="h-8 text-[13px]" />
+              <Input id="pd-min" inputMode="decimal" value={f.minimo} onChange={(e) => set("minimo", e.target.value)} placeholder="0" />
             </Field>
             <Field label="Custo unitário (R$)" htmlFor="pd-custo">
-              <Input id="pd-custo" inputMode="decimal" value={f.custo} onChange={(e) => set("custo", e.target.value)} placeholder="0,00" className="h-8 text-[13px]" />
+              <Input id="pd-custo" inputMode="decimal" value={f.custo} onChange={(e) => set("custo", e.target.value)} placeholder="0,00" />
             </Field>
             {!isNovo && (
-              <p className="text-[12px] text-muted-foreground sm:col-span-2">
+              <p className="text-sm text-muted-foreground sm:col-span-2">
                 A quantidade é alterada pelas ações de Entrada e Saída, para manter o histórico de movimentações.
               </p>
             )}
           </div>
-          {erro && <p className="text-[12px] text-destructive">{erro}</p>}
+          {erro && <p className="text-sm text-destructive">{erro}</p>}
           <DialogFooter>
             <DialogClose render={<Button type="button" variant="outline">Cancelar</Button>} />
             <Button type="submit">Salvar</Button>
@@ -423,10 +480,10 @@ function MovDialog({ target, onClose }: { target: MovTarget | null; onClose: () 
           </DialogHeader>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label={`Quantidade${atual ? ` (${atual.unidade})` : ""} *`} htmlFor="mv-qtd">
-              <Input id="mv-qtd" inputMode="decimal" value={quantidade} onChange={(e) => setQuantidade(e.target.value)} placeholder="0" className="h-8 text-[13px]" autoFocus />
+              <Input id="mv-qtd" inputMode="decimal" value={quantidade} onChange={(e) => setQuantidade(e.target.value)} placeholder="0" autoFocus />
             </Field>
             <Field label="Data *" htmlFor="mv-data">
-              <Input id="mv-data" type="date" value={data} onChange={(e) => setData(e.target.value)} className="h-8 text-[13px]" />
+              <Input id="mv-data" type="date" value={data} onChange={(e) => setData(e.target.value)} />
             </Field>
             <Field label="Observação" htmlFor="mv-obs" className="sm:col-span-2">
               <Textarea
@@ -434,17 +491,17 @@ function MovDialog({ target, onClose }: { target: MovTarget | null; onClose: () 
                 value={obs}
                 onChange={(e) => setObs(e.target.value)}
                 placeholder={entrada ? "Ex.: NF 1234 — Dental Distribuidora" : "Ex.: Uso em atendimento"}
-                className="min-h-16 text-[13px]"
+                className="min-h-16 text-sm"
               />
             </Field>
           </div>
           {depois !== null && n > 0 && (
-            <p className={cn("text-[12px]", depois < 0 ? "text-destructive" : "text-muted-foreground")}>
+            <p className={cn("text-sm", depois < 0 ? "text-destructive" : "text-muted-foreground")}>
               Estoque após a movimentação: <b>{qtd(depois)} {atual?.unidade}</b>
               {atual && depois >= 0 && depois <= atual.minimo && <span className="text-destructive"> (abaixo do mínimo)</span>}
             </p>
           )}
-          {erro && <p className="text-[12px] text-destructive">{erro}</p>}
+          {erro && <p className="text-sm text-destructive">{erro}</p>}
           <DialogFooter>
             <DialogClose render={<Button type="button" variant="outline">Cancelar</Button>} />
             <Button type="submit" disabled={!entrada && depois !== null && depois < 0}>

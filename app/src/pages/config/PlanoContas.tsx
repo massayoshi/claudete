@@ -13,7 +13,7 @@ export default function PlanoContas() {
   return (
     <div>
       <PageHeader title="Plano de contas" subtitle="Categorias de receitas e despesas usadas no financeiro" icon={<Landmark />} />
-      <div className="flex flex-col gap-6 p-4">
+      <div className="flex flex-col gap-6 page-body">
         <Secao tipo="receita" lista={db.planoContas} />
         <Secao tipo="despesa" lista={db.planoContas} />
       </div>
@@ -30,7 +30,7 @@ function Secao({ tipo, lista }: { tipo: CategoriaFinanceira["tipo"]; lista: Cate
   const columns: ColunaCrud<CategoriaFinanceira>[] = [
     { key: "tipo", label: "Tipo", type: "select", options: TIPOS, required: true, hideInTable: true },
     { key: "grupo", label: "Grupo/categoria", required: true, suggestions: grupos, hideOnMobile: true, className: "text-muted-foreground" },
-    { key: "nome", label: "Descrição", required: true, className: "font-bold" },
+    { key: "nome", label: "Descrição", required: true, className: "font-semibold" },
     { key: "tributavel", label: "Tributável", type: "checkbox" },
     { key: "carneLeao", label: "Carnê-leão", type: "checkbox" },
     { key: "codigo", label: "Código interno", hideOnMobile: true, maxLength: 30 },
@@ -39,10 +39,10 @@ function Secao({ tipo, lista }: { tipo: CategoriaFinanceira["tipo"]; lista: Cate
   const Icone = tipo === "receita" ? TrendingUp : TrendingDown
   return (
     <section className="flex min-w-0 flex-col gap-2">
-      <h2 className="flex items-center gap-2 text-[14px] font-bold">
+      <h2 className="flex items-center gap-2 text-sm font-semibold">
         <Icone className={tipo === "receita" ? "size-4 text-success" : "size-4 text-destructive"} />
         {tipo === "receita" ? "Receitas" : "Despesas"}
-        <span className="text-[12px] font-normal text-muted-foreground">({rows.length})</span>
+        <span className="text-sm font-normal text-muted-foreground">({rows.length})</span>
       </h2>
       <CrudTabela<CategoriaFinanceira>
         columns={columns}

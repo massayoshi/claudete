@@ -5,7 +5,7 @@ import { BotoesOrdem, CrudTabela, moverOrdem, proximaOrdem, type ColunaCrud } fr
 
 const COLUNAS: ColunaCrud<CampoLivre>[] = [
   { key: "ordem", label: "Ordem", type: "number", required: true, className: "w-14" },
-  { key: "nome", label: "Nome", required: true, className: "font-bold", placeholder: "Ex.: Profissão" },
+  { key: "nome", label: "Nome", required: true, className: "font-semibold", placeholder: "Ex.: Profissão" },
   { key: "dica", label: "Dica", full: true, hideOnMobile: true, className: "text-muted-foreground", placeholder: "Texto de ajuda exibido dentro do campo" },
 ]
 
@@ -16,8 +16,8 @@ export default function CamposLivres() {
   return (
     <div>
       <PageHeader title="Campos livres" subtitle="Campos extras no cadastro de pacientes" icon={<TextCursorInput />} />
-      <div className="flex flex-col gap-3 p-4">
-        <p className="text-[12px] text-muted-foreground">
+      <div className="flex flex-col gap-4 page-body">
+        <p className="text-sm text-muted-foreground">
           Cada campo aparece no formulário do paciente, em “Informações adicionais”. Excluir um campo não apaga o que já foi preenchido.
         </p>
         <CrudTabela<CampoLivre>

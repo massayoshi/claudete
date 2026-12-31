@@ -16,7 +16,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { ConfirmDelete, EmptyState, Field, SimpleSelect, type Option } from "@/components/common"
+import { ConfirmDelete, EmptyState, Field, SimpleSelect, type Option, ItemMovel, ListaMovel } from "@/components/common"
 import { upsert, type ItemOf } from "@/lib/db"
 import { matches, money, parseMoney } from "@/lib/format"
 import { cn } from "@/lib/utils"
@@ -140,7 +140,29 @@ export function CrudTabela<T extends { id: string }>(props: CrudTabelaProps<T>) 
     else if (!props.silent) toast.success("Registro excluído.")
   }
 
+  const acoes = (r: T, i: number) => (
+    <div className="flex justify-end gap-0.5" onClick={(e) => e.stopPropagation()}>
+      {props.rowActions?.(r, i, !!q)}
+      <Button variant="ghost" size="icon-sm" aria-label="Alterar" title="Alterar" onClick={() => abrir(r, false)}>
+        <Pencil />
+      </Button>
+      <ConfirmDelete
+        what={props.deleteWhat ? props.deleteWhat(r) : "este registro"}
+        onConfirm={() => {
+          excluir(r)
+        }}
+      />
+    </div>
+  )
+  const valorDe = (r: T, c: ColunaCrud<T>) => (c.render ? c.render(r) : defaultCell(r, c))
+
+  // Phones: the main column is the title, amounts go to the right, the rest becomes "label: value".
+  const principal = visiveis.find((c) => c.className?.includes("font-semibold")) ?? visiveis[0]
+  const dinheiro = visiveis.find((c) => c.type === "money" && c !== principal)
+  const outras = visiveis.filter((c) => c !== principal && c !== dinheiro && !c.hideOnMobile)
+
   let ultimoGrupo: string | undefined
+  const itens: React.ReactNode[] = []
   const linhas: React.ReactNode[] = []
   for (const { r, i } of lista) {
     if (groupBy) {
@@ -149,13 +171,35 @@ export function CrudTabela<T extends { id: string }>(props: CrudTabelaProps<T>) 
         ultimoGrupo = g
         linhas.push(
           <TableRow key={"g:" + g} className="bg-muted/60 hover:bg-muted/60">
-            <TableCell colSpan={visiveis.length + 1} className="py-1.5 text-[12px] font-bold text-label">
+            <TableCell colSpan={visiveis.length + 1} className="py-1.5 text-sm font-semibold text-label">
               {g || "Sem grupo"}
             </TableCell>
           </TableRow>,
         )
+        itens.push(
+          <li key={"g:" + g} className="bg-muted/60 px-4 py-1.5 text-sm font-semibold text-label">
+            {g || "Sem grupo"}
+          </li>,
+        )
       }
     }
+    itens.push(
+      <ItemMovel
+        key={r.id}
+        titulo={valorDe(r, principal)}
+        detalhe={outras.map((c) => {
+          const v = valorDe(r, c)
+          return v == null || v === "" ? null : (
+            <span key={c.key} className="block">
+              {c.label}: {v}
+            </span>
+          )
+        })}
+        valor={dinheiro && valorDe(r, dinheiro)}
+        acoes={acoes(r, i)}
+        onAbrir={() => abrir(r, false)}
+      />,
+    )
     linhas.push(
       <TableRow key={r.id} className="cursor-pointer" onClick={() => abrir(r, false)}>
         {visiveis.map((c) => (
@@ -173,18 +217,7 @@ export function CrudTabela<T extends { id: string }>(props: CrudTabelaProps<T>) 
           </TableCell>
         ))}
         <TableCell className="text-right">
-          <div className="flex justify-end gap-0.5" onClick={(e) => e.stopPropagation()}>
-            {props.rowActions?.(r, i, !!q)}
-            <Button variant="ghost" size="icon-sm" aria-label="Alterar" title="Alterar" onClick={() => abrir(r, false)}>
-              <Pencil />
-            </Button>
-            <ConfirmDelete
-              what={props.deleteWhat ? props.deleteWhat(r) : "este registro"}
-              onConfirm={() => {
-                excluir(r)
-              }}
-            />
-          </div>
+          {acoes(r, i)}
         </TableCell>
       </TableRow>,
     )
@@ -193,13 +226,13 @@ export function CrudTabela<T extends { id: string }>(props: CrudTabelaProps<T>) 
   return (
     <div className="flex min-w-0 flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
-        <div className="relative w-full sm:w-72">
+        <div className="relative w-full sm:w-80">
           <Search className="pointer-events-none absolute top-1/2 left-2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder={props.searchPlaceholder ?? "Buscar…"}
-            className="h-8 pl-8 text-[12px]"
+            className="pl-8"
             aria-label="Buscar"
           />
         </div>
@@ -211,32 +244,37 @@ export function CrudTabela<T extends { id: string }>(props: CrudTabelaProps<T>) 
         </div>
       </div>
 
-      <div className="min-w-0 rounded-[3px] border bg-background">
+      <div className="min-w-0 overflow-hidden rounded-xl border bg-card">
         {lista.length === 0 ? (
           <EmptyState text={q ? "Nenhum registro encontrado." : (props.emptyText ?? "Nenhum registro cadastrado.")}>
             {!q && props.emptyExtra}
           </EmptyState>
         ) : (
-          <Table className="text-[13px]">
-            <TableHeader>
-              <TableRow>
-                {visiveis.map((c) => (
-                  <TableHead
-                    key={c.key}
-                    className={cn(
-                      c.hideOnMobile && "hidden sm:table-cell",
-                      (c.type === "money" || c.type === "number") && "text-right",
-                      c.type === "checkbox" && "text-center",
-                    )}
-                  >
-                    {c.label}
-                  </TableHead>
-                ))}
-                <TableHead className="w-24 text-right">Ações</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>{linhas}</TableBody>
-          </Table>
+          <>
+            <div className="hidden md:block">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    {visiveis.map((c) => (
+                      <TableHead
+                        key={c.key}
+                        className={cn(
+                          c.hideOnMobile && "hidden sm:table-cell",
+                          (c.type === "money" || c.type === "number") && "text-right",
+                          c.type === "checkbox" && "text-center",
+                        )}
+                      >
+                        {c.label}
+                      </TableHead>
+                    ))}
+                    <TableHead className="w-24 text-right">Ações</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>{linhas}</TableBody>
+              </Table>
+            </div>
+            <ListaMovel ate="md">{itens}</ListaMovel>
+          </>
         )}
       </div>
 
@@ -302,13 +340,13 @@ function CrudDialog<T extends { id: string }>({
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className={cn("max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg", props.dialogClassName)}>
+      <DialogContent className={cn("sm:max-w-lg", props.dialogClassName)}>
         <form onSubmit={salvar} className="grid min-w-0 gap-4" noValidate>
           <DialogHeader>
             <DialogTitle>
               {estado.isNew ? "Incluir" : "Alterar"} {item}
             </DialogTitle>
-            <DialogDescription className="text-[12px]">Campos marcados com * são obrigatórios.</DialogDescription>
+            <DialogDescription className="text-sm">Campos marcados com * são obrigatórios.</DialogDescription>
           </DialogHeader>
           <div className="grid min-w-0 gap-3 sm:grid-cols-2">
             {campos.map((c, idx) => {
@@ -319,7 +357,7 @@ function CrudDialog<T extends { id: string }>({
               const full = c.full || type === "textarea"
               if (type === "checkbox") {
                 return (
-                  <Label key={c.key} className={cn("flex items-center gap-2 text-[13px] font-normal", full && "sm:col-span-2")}>
+                  <Label key={c.key} className={cn("flex items-center gap-2 text-sm font-normal", full && "sm:col-span-2")}>
                     <Checkbox checked={!!v} onCheckedChange={(ch) => setCampo(c.key, !!ch)} />
                     {c.label}
                   </Label>
@@ -337,7 +375,7 @@ function CrudDialog<T extends { id: string }>({
                     onChange={(nv) => setCampo(c.key, nv === NENHUM ? "" : nv)}
                     options={opts}
                     placeholder={c.placeholder}
-                    className="h-8 text-[13px]"
+                   
                   />
                 )
               } else if (type === "textarea") {
@@ -349,7 +387,7 @@ function CrudDialog<T extends { id: string }>({
                     onChange={(e) => setCampo(c.key, e.target.value)}
                     placeholder={c.placeholder}
                     maxLength={c.maxLength}
-                    className="text-[13px]"
+                    className="text-sm"
                   />
                 )
               } else if (type === "number" || type === "money") {
@@ -360,7 +398,7 @@ function CrudDialog<T extends { id: string }>({
                     value={textos[c.key] ?? ""}
                     onChange={(e) => setTextos((t) => ({ ...t, [c.key]: e.target.value }))}
                     placeholder={c.placeholder ?? (type === "money" ? "0,00" : undefined)}
-                    className="h-8 text-[13px]"
+                   
                   />
                 )
               } else {
@@ -376,7 +414,7 @@ function CrudDialog<T extends { id: string }>({
                       placeholder={c.placeholder}
                       maxLength={c.maxLength}
                       autoFocus={idx === 0}
-                      className="h-8 text-[13px]"
+                     
                     />
                     {listId && (
                       <datalist id={listId}>
@@ -396,7 +434,7 @@ function CrudDialog<T extends { id: string }>({
             })}
           </div>
           {props.extraForm?.(row, (fn) => setRow((r) => (r ? fn(r) : r)))}
-          {erro && <p className="text-[12px] text-destructive">{erro}</p>}
+          {erro && <p className="text-sm text-destructive">{erro}</p>}
           <DialogFooter>
             <DialogClose render={<Button type="button" variant="outline">Cancelar</Button>} />
             <Button type="submit">Salvar</Button>

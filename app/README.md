@@ -39,7 +39,7 @@ cp server/.env.example .env      # then edit POSTGRES_PASSWORD (and Asaas keys, 
 docker compose up -d --build
 ```
 
-Open http://localhost:3000. The first visit to **Desejo me cadastrar** creates the clinic's
+Open http://localhost:3000. The first visit to **Cadastrar clínica** creates the clinic's
 administrator; after that, sign-up is closed and the admin adds users in **Opções da conta**.
 Put it behind HTTPS (a reverse proxy such as Caddy or Nginx) before using it over the internet.
 

@@ -1,3 +1,4 @@
+import * as React from "react"
 import { CalendarClock, CalendarDays, UserRound } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
@@ -10,6 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { EmptyState, StatusPill } from "@/components/common"
+import { nomesCurtos } from "@/pages/paciente/util"
 import { STATUS_AGENDA } from "@/lib/agenda"
 import { todayISO, useDB } from "@/lib/db"
 import { dateBR, fromMinutes, toMinutes, weekdayBR } from "@/lib/format"
@@ -27,6 +29,7 @@ function quando(data: string, hoje: string, amanha: string) {
 
 export function ProximoAgendadoDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const db = useDB()
+  const nomeCurto = React.useMemo(() => nomesCurtos(db.pacientes), [db.pacientes])
   const hoje = todayISO()
   const amanha = todayISO(1)
   const now = new Date()
@@ -50,12 +53,12 @@ export function ProximoAgendadoDialog({ open, onOpenChange }: { open: boolean; o
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg">
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-[15px] font-bold">
+          <DialogTitle className="flex items-center gap-2 text-base font-semibold">
             <CalendarClock className="size-5 text-primary" /> Próximos agendados
           </DialogTitle>
-          <DialogDescription className="text-[12px]">
+          <DialogDescription className="text-sm">
             A partir de agora ({agora}), até {LIMITE} atendimentos agendados ou confirmados.
           </DialogDescription>
         </DialogHeader>
@@ -78,25 +81,25 @@ export function ProximoAgendadoDialog({ open, onOpenChange }: { open: boolean; o
                 <li
                   key={a.id}
                   className={cn(
-                    "flex flex-col gap-2 rounded-[3px] border border-l-4 bg-background p-3 sm:flex-row sm:items-center",
+                    "flex flex-col gap-2 rounded-lg border border-l-4 bg-background p-3 sm:flex-row sm:items-center",
                     first && "border-primary bg-primary/5 ring-1 ring-primary/30",
                   )}
                   style={{ borderLeftColor: pr?.cor ?? "#ccc" }}
                 >
                   <div className="flex min-w-0 flex-1 items-start gap-3">
                     <div className="w-[88px] shrink-0">
-                      <div className={cn("text-[11px] text-muted-foreground", first && "font-bold text-primary")}>
+                      <div className={cn("text-xs text-muted-foreground", first && "font-semibold text-primary")}>
                         {first ? "Próximo · " : ""}
                         {quando(a.data, hoje, amanha)}
                       </div>
-                      <div className={cn("font-bold text-foreground", first ? "text-[18px]" : "text-[14px]")}>{a.hora}</div>
-                      <div className="text-[11px] text-muted-foreground">até {fim}</div>
+                      <div className={cn("font-semibold text-foreground", first ? "text-xl" : "text-sm")}>{a.hora}</div>
+                      <div className="text-xs text-muted-foreground">até {fim}</div>
                     </div>
                     <div className="min-w-0 flex-1">
-                      <div className={cn("truncate font-bold", first ? "text-[14px]" : "text-[13px]")}>
-                        {p?.nome ?? "Paciente removido"}
+                      <div className="text-sm font-semibold wrap-anywhere" title={p?.nome}>
+                        {nomeCurto(a.pacienteId)}
                       </div>
-                      <div className="flex items-center gap-1.5 truncate text-[12px] text-muted-foreground">
+                      <div className="flex items-center gap-1.5 text-sm wrap-anywhere text-muted-foreground">
                         <span className="size-2 shrink-0 rounded-full" style={{ background: pr?.cor ?? "#ccc" }} />
                         {pr?.apelido || pr?.nome || "Profissional removido"}
                       </div>
@@ -111,11 +114,11 @@ export function ProximoAgendadoDialog({ open, onOpenChange }: { open: boolean; o
                       variant={first ? "default" : "outline"}
                       disabled={!p}
                       onClick={() => ir("/app/pacientes/" + a.pacienteId)}
-                      className="flex-1"
+                      className="flex-1 sm:flex-none"
                     >
                       <UserRound /> Paciente
                     </Button>
-                    <Button size="sm" variant="outline" onClick={() => ir("/app/agenda?data=" + a.data)} className="flex-1">
+                    <Button size="sm" variant="outline" onClick={() => ir("/app/agenda?data=" + a.data)} className="flex-1 sm:flex-none">
                       <CalendarDays /> Agenda
                     </Button>
                   </div>

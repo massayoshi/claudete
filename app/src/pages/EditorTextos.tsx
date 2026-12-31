@@ -170,16 +170,16 @@ ${linha3 ? `<div>${escapeHTML(linha3)}</div>` : ""}
   return (
     <div>
       <PageHeader title="Editor de textos" subtitle="Modelos de receitas, atestados e declarações" icon={<FileText />}>
-        <Button size="sm" onClick={novo}>
+        <Button onClick={novo}>
           <FilePlus2 /> Novo modelo
         </Button>
       </PageHeader>
 
-      <div className="grid gap-3 p-4 lg:grid-cols-[260px_minmax(0,1fr)]">
+      <div className="grid gap-4 page-body pb-4! lg:grid-cols-[260px_minmax(0,1fr)]">
         {/* Template list */}
-        <Card className="rounded-[3px] self-start">
+        <Card className=" self-start">
           <CardHeader>
-            <CardTitle className="text-[13px] font-bold">Modelos ({modelos.length})</CardTitle>
+            <CardTitle className="text-sm font-semibold">Modelos ({modelos.length})</CardTitle>
           </CardHeader>
           <CardContent className="px-0">
             {modelos.length === 0 ? (
@@ -196,11 +196,11 @@ ${linha3 ? `<div>${escapeHTML(linha3)}</div>` : ""}
                       type="button"
                       onClick={() => selecionar(m)}
                       className={cn(
-                        "flex w-full items-center gap-2 border-l-2 px-4 py-2 text-left text-[13px] hover:bg-muted",
-                        m.id === selId ? "border-primary bg-primary/5 font-bold text-primary" : "border-transparent",
+                        "flex w-full items-center gap-2 border-l-2 px-4 py-2 text-left text-sm hover:bg-muted",
+                        m.id === selId ? "border-primary bg-primary/5 font-semibold text-primary" : "border-transparent",
                       )}
                     >
-                      <span className="min-w-0 flex-1 truncate">{m.titulo}</span>
+                      <span className="min-w-0 flex-1 text-left whitespace-normal wrap-anywhere">{m.titulo}</span>
                       <StatusPill tone={TIPO_TONE[m.tipo]}>{TIPOS.find((t) => t.value === m.tipo)?.label}</StatusPill>
                     </button>
                   </li>
@@ -211,7 +211,7 @@ ${linha3 ? `<div>${escapeHTML(linha3)}</div>` : ""}
         </Card>
 
         {!atual || !draft ? (
-          <Card className="rounded-[3px]">
+          <Card>
             <CardContent>
               <EmptyState text="Selecione um modelo à esquerda ou crie um novo." />
             </CardContent>
@@ -219,9 +219,9 @@ ${linha3 ? `<div>${escapeHTML(linha3)}</div>` : ""}
         ) : (
           <div className="flex min-w-0 flex-col gap-3">
             {/* Template editor */}
-            <Card className="rounded-[3px]">
+            <Card>
               <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
-                <CardTitle className="flex items-center gap-2 text-[13px] font-bold">
+                <CardTitle className="flex items-center gap-2 text-sm font-semibold">
                   Editar modelo
                   {dirty && <StatusPill tone="warn">Alterações não salvas</StatusPill>}
                 </CardTitle>
@@ -239,7 +239,7 @@ ${linha3 ? `<div>${escapeHTML(linha3)}</div>` : ""}
                       id="modelo-titulo"
                       value={draft.titulo}
                       onChange={(e) => setDraft({ ...draft, titulo: e.target.value })}
-                      className="text-[13px]"
+                      className="text-sm"
                     />
                   </Field>
                   <Field label="Tipo" htmlFor="modelo-tipo">
@@ -252,7 +252,7 @@ ${linha3 ? `<div>${escapeHTML(linha3)}</div>` : ""}
                   </Field>
                 </div>
                 <div className="flex flex-col gap-1">
-                  <span className="text-[12px] font-bold text-label">Inserir campo no cursor</span>
+                  <span className="text-sm font-semibold text-label">Inserir campo no cursor</span>
                   <div className="flex flex-wrap gap-1">
                     {PLACEHOLDERS.map((p) => (
                       <Button
@@ -261,7 +261,7 @@ ${linha3 ? `<div>${escapeHTML(linha3)}</div>` : ""}
                         variant="outline"
                         size="xs"
                         title={p.hint}
-                        className="font-mono text-[11px] text-primary"
+                        className="font-mono text-xs text-primary"
                         onMouseDown={(e) => e.preventDefault()}
                         onClick={() => inserir(p.tag)}
                       >
@@ -276,7 +276,7 @@ ${linha3 ? `<div>${escapeHTML(linha3)}</div>` : ""}
                     ref={textRef}
                     value={draft.conteudo}
                     onChange={(e) => setDraft({ ...draft, conteudo: e.target.value })}
-                    className="min-h-[260px] font-mono text-[13px] leading-relaxed md:text-[13px]"
+                    className="min-h-[260px] font-mono text-sm leading-relaxed md:text-sm"
                     placeholder="Digite o texto do modelo. Use os campos acima para dados que mudam a cada documento."
                   />
                 </Field>
@@ -284,9 +284,9 @@ ${linha3 ? `<div>${escapeHTML(linha3)}</div>` : ""}
             </Card>
 
             {/* Document generation */}
-            <Card className="rounded-[3px]">
+            <Card>
               <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
-                <CardTitle className="text-[13px] font-bold">Gerar documento</CardTitle>
+                <CardTitle className="text-sm font-semibold">Gerar documento</CardTitle>
                 <div className="flex flex-wrap items-center gap-1">
                   <Button size="sm" variant="outline" onClick={() => gerar()} title="Preencher novamente a partir do modelo">
                     <RefreshCw /> Atualizar
@@ -326,7 +326,7 @@ ${linha3 ? `<div>${escapeHTML(linha3)}</div>` : ""}
                     value={preview}
                     onChange={(e) => setPreview(e.target.value)}
                     placeholder="Escolha o paciente e o profissional, ou clique em Atualizar, para gerar o documento."
-                    className="min-h-[260px] bg-white text-[14px] leading-relaxed whitespace-pre-wrap md:text-[14px]"
+                    className="min-h-[260px] bg-white text-sm leading-relaxed whitespace-pre-wrap md:text-sm"
                   />
                 </Field>
               </CardContent>

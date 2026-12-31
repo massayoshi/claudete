@@ -1,4 +1,5 @@
 import * as React from "react"
+import { nomeBusca } from "@/pages/paciente/util"
 import { toast } from "sonner"
 import { FileCheck2, Pencil, Plus, Printer, Search } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -19,7 +20,7 @@ import {
   EmptyState,
   Field,
   PacienteSelect,
-  PageHeader,
+  ItemMovel, ListaMovel, PageHeader,
   PrestadorSelect,
   escapeHTML,
   printHTML,
@@ -131,7 +132,7 @@ export default function Recibos() {
       (r) =>
         !q ||
         String(r.numero) === q.trim() ||
-        matches(pacNome(r.pacienteId), q) ||
+        matches(nomeBusca(db.pacientes.find((p) => p.id === r.pacienteId)), q) ||
         matches(r.responsavel, q) ||
         matches(r.cpfResponsavel, q) ||
         matches(r.referente, q) ||
@@ -141,15 +142,33 @@ export default function Recibos() {
 
   const total = sum(lista, (r) => r.valor)
 
+  const acoes = (r: Recibo) => (
+    <div className="flex justify-end gap-1">
+      <Button variant="ghost" size="icon-sm" title="Imprimir" aria-label="Imprimir" onClick={() => imprimirRecibo(db, r)}>
+        <Printer />
+      </Button>
+      <Button variant="ghost" size="icon-sm" title="Editar" aria-label="Editar" onClick={() => setEdit({ ...r })}>
+        <Pencil />
+      </Button>
+      <ConfirmDelete
+        what={`o recibo nº ${r.numero}`}
+        onConfirm={() => {
+          remove("recibos", r.id)
+          toast.success("Recibo excluído.")
+        }}
+      />
+    </div>
+  )
+
   return (
     <div className="min-w-0">
       <PageHeader title="Gerenciar recibos" subtitle={`${db.recibos.length} recibo(s) emitido(s)`} icon={<FileCheck2 />}>
-        <Button size="sm" onClick={() => setEdit(novo(db))}>
+        <Button onClick={() => setEdit(novo(db))}>
           <Plus /> Novo recibo
         </Button>
       </PageHeader>
 
-      <div className="flex flex-col gap-3 p-4">
+      <div className="flex flex-col gap-4 page-body">
         <div className="flex flex-wrap items-end gap-3">
           <PeriodoFilter
             label="Emissão"
@@ -168,13 +187,13 @@ export default function Recibos() {
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
                 placeholder="Número, paciente, responsável…"
-                className="h-8 pl-8 text-[12px]"
+                className="pl-8"
               />
             </div>
           </Field>
         </div>
 
-        <div className="overflow-x-auto rounded-[3px] border bg-background">
+        <div className="overflow-x-auto rounded-xl border bg-card">
           {lista.length === 0 ? (
             <EmptyState text="Nenhum recibo encontrado com os filtros atuais.">
               <Button size="sm" variant="outline" onClick={() => setEdit(novo(db))}>
@@ -182,69 +201,83 @@ export default function Recibos() {
               </Button>
             </EmptyState>
           ) : (
-            <Table className="text-[13px]">
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Número</TableHead>
-                  <TableHead>Emissão</TableHead>
-                  <TableHead>Paciente</TableHead>
-                  <TableHead>Responsável / CPF</TableHead>
-                  <TableHead>Prestador</TableHead>
-                  <TableHead className="text-right">Valor</TableHead>
-                  <TableHead className="w-28 text-right">Ações</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {lista.map((r) => {
-                  const cpf = r.cpfResponsavel || (!r.responsavel ? pacCpf(r.pacienteId) : "")
-                  return (
-                    <TableRow key={r.id}>
-                      <TableCell className="font-bold">{r.numero}</TableCell>
-                      <TableCell className="whitespace-nowrap">{dateBR(r.emissao)}</TableCell>
-                      <TableCell className="max-w-[200px] truncate" title={r.referente}>
-                        {r.pacienteId ? (
-                          <a className="text-link hover:underline" href={"#/app/pacientes/" + r.pacienteId}>
-                            {pacNome(r.pacienteId)}
-                          </a>
-                        ) : (
-                          <span className="text-muted-foreground">—</span>
-                        )}
-                      </TableCell>
-                      <TableCell className="max-w-[200px] text-[12px]">
-                        <span className="block truncate">{r.responsavel || <span className="text-muted-foreground">O próprio paciente</span>}</span>
-                        {cpf && <span className="block text-[11px] text-muted-foreground">{cpf}</span>}
-                      </TableCell>
-                      <TableCell>{prestNome(r.prestadorId) || <span className="text-muted-foreground">—</span>}</TableCell>
-                      <TableCell className="text-right font-bold whitespace-nowrap">{money(r.valor)}</TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex justify-end gap-1">
-                          <Button variant="ghost" size="icon-sm" title="Imprimir" aria-label="Imprimir" onClick={() => imprimirRecibo(db, r)}>
-                            <Printer />
-                          </Button>
-                          <Button variant="ghost" size="icon-sm" title="Editar" aria-label="Editar" onClick={() => setEdit({ ...r })}>
-                            <Pencil />
-                          </Button>
-                          <ConfirmDelete
-                            what={`o recibo nº ${r.numero}`}
-                            onConfirm={() => {
-                              remove("recibos", r.id)
-                              toast.success("Recibo excluído.")
-                            }}
-                          />
-                        </div>
-                      </TableCell>
+            <>
+              <div className="hidden lg:block">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Número</TableHead>
+                      <TableHead>Emissão</TableHead>
+                      <TableHead>Paciente</TableHead>
+                      <TableHead>Responsável / CPF</TableHead>
+                      <TableHead>Prestador</TableHead>
+                      <TableHead className="text-right">Valor</TableHead>
+                      <TableHead className="w-28 text-right">Ações</TableHead>
                     </TableRow>
-                  )
-                })}
-              </TableBody>
-              <TableFooter>
-                <TableRow className="text-[12px]">
-                  <TableCell colSpan={5}>{lista.length} recibo(s)</TableCell>
-                  <TableCell className="text-right font-bold whitespace-nowrap">{money(total)}</TableCell>
-                  <TableCell />
-                </TableRow>
-              </TableFooter>
-            </Table>
+                  </TableHeader>
+                  <TableBody>
+                    {lista.map((r) => {
+                      const cpf = r.cpfResponsavel || (!r.responsavel ? pacCpf(r.pacienteId) : "")
+                      return (
+                        <TableRow key={r.id}>
+                          <TableCell className="font-semibold">{r.numero}</TableCell>
+                          <TableCell className="whitespace-nowrap">{dateBR(r.emissao)}</TableCell>
+                          <TableCell className="min-w-[160px] whitespace-normal wrap-anywhere" title={r.referente}>
+                            {r.pacienteId ? (
+                              <a className="text-link hover:underline" href={"#/app/pacientes/" + r.pacienteId}>
+                                {pacNome(r.pacienteId)}
+                              </a>
+                            ) : (
+                              <span className="text-muted-foreground">—</span>
+                            )}
+                          </TableCell>
+                          <TableCell className="max-w-[200px] text-sm">
+                            <span className="block whitespace-normal wrap-anywhere">{r.responsavel || <span className="text-muted-foreground">O próprio paciente</span>}</span>
+                            {cpf && <span className="block text-xs text-muted-foreground">{cpf}</span>}
+                          </TableCell>
+                          <TableCell>{prestNome(r.prestadorId) || <span className="text-muted-foreground">—</span>}</TableCell>
+                          <TableCell className="text-right font-semibold whitespace-nowrap">{money(r.valor)}</TableCell>
+                          <TableCell className="text-right">
+                            {acoes(r)}
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })}
+                  </TableBody>
+                  <TableFooter>
+                    <TableRow className="text-sm">
+                      <TableCell colSpan={5}>{lista.length} recibo(s)</TableCell>
+                      <TableCell className="text-right font-semibold whitespace-nowrap">{money(total)}</TableCell>
+                      <TableCell />
+                    </TableRow>
+                  </TableFooter>
+                </Table>
+              </div>
+              <ListaMovel
+                rodape={
+                  <span className="flex justify-between font-semibold">
+                    {lista.length} recibo(s) <span>{money(total)}</span>
+                  </span>
+                }
+              >
+                {lista.map((r) => (
+                  <ItemMovel
+                    key={r.id}
+                    titulo={(r.pacienteId && pacNome(r.pacienteId)) || r.responsavel || `Recibo nº ${r.numero}`}
+                    detalhe={
+                      <>
+                        Nº {r.numero} · {dateBR(r.emissao)}
+                        <span className="block">
+                          {[r.pacienteId && r.responsavel && `Resp.: ${r.responsavel}`, prestNome(r.prestadorId)].filter(Boolean).join(" · ")}
+                        </span>
+                      </>
+                    }
+                    valor={money(r.valor)}
+                    acoes={acoes(r)}
+                  />
+                ))}
+              </ListaMovel>
+            </>
           )}
         </div>
       </div>
@@ -321,10 +354,10 @@ function ReciboDialog({ item, onClose }: { item: Recibo | null; onClose: () => v
           </DialogHeader>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Número *" htmlFor="rcd-num">
-              <Input id="rcd-num" type="number" min={1} value={numero} onChange={(e) => setNumero(e.target.value)} className="h-8 text-[13px]" />
+              <Input id="rcd-num" type="number" min={1} value={numero} onChange={(e) => setNumero(e.target.value)} />
             </Field>
             <Field label="Emissão *" htmlFor="rcd-em">
-              <Input id="rcd-em" type="date" value={f.emissao} onChange={(e) => set("emissao", e.target.value)} className="h-8 text-[13px]" />
+              <Input id="rcd-em" type="date" value={f.emissao} onChange={(e) => set("emissao", e.target.value)} />
             </Field>
             <Field label="Paciente" htmlFor="rcd-pac" className="sm:col-span-2">
               <div className="flex gap-2">
@@ -337,10 +370,10 @@ function ReciboDialog({ item, onClose }: { item: Recibo | null; onClose: () => v
               </div>
             </Field>
             <Field label="Responsável (se não for o paciente)" htmlFor="rcd-resp">
-              <Input id="rcd-resp" value={f.responsavel ?? ""} onChange={(e) => set("responsavel", e.target.value)} className="h-8 text-[13px]" />
+              <Input id="rcd-resp" value={f.responsavel ?? ""} onChange={(e) => set("responsavel", e.target.value)} />
             </Field>
             <Field label="CPF do responsável" htmlFor="rcd-cpf">
-              <Input id="rcd-cpf" value={f.cpfResponsavel ?? ""} onChange={(e) => set("cpfResponsavel", e.target.value)} placeholder="000.000.000-00" className="h-8 text-[13px]" />
+              <Input id="rcd-cpf" value={f.cpfResponsavel ?? ""} onChange={(e) => set("cpfResponsavel", e.target.value)} placeholder="000.000.000-00" />
             </Field>
             <Field label="Prestador" htmlFor="rcd-prest">
               <div className="flex gap-2">
@@ -353,14 +386,14 @@ function ReciboDialog({ item, onClose }: { item: Recibo | null; onClose: () => v
               </div>
             </Field>
             <Field label="Valor (R$) *" htmlFor="rcd-valor">
-              <Input id="rcd-valor" inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} placeholder="0,00" className="h-8 text-[13px]" />
+              <Input id="rcd-valor" inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} placeholder="0,00" />
             </Field>
-            {v > 0 && <p className="text-[12px] text-muted-foreground sm:col-span-2">({valorPorExtenso(v)})</p>}
+            {v > 0 && <p className="text-sm text-muted-foreground sm:col-span-2">({valorPorExtenso(v)})</p>}
             <Field label="Referente a *" htmlFor="rcd-ref" className="sm:col-span-2">
-              <Textarea id="rcd-ref" value={f.referente} onChange={(e) => set("referente", e.target.value)} rows={2} placeholder="Ex.: tratamento odontológico" className="text-[13px]" />
+              <Textarea id="rcd-ref" value={f.referente} onChange={(e) => set("referente", e.target.value)} rows={2} placeholder="Ex.: tratamento odontológico" className="text-sm" />
             </Field>
           </div>
-          {erro && <p className="text-[12px] text-destructive">{erro}</p>}
+          {erro && <p className="text-sm text-destructive">{erro}</p>}
           <DialogFooter>
             <DialogClose render={<Button type="button" variant="outline">Cancelar</Button>} />
             <Button type="button" variant="outline" onClick={() => salvar(true)}>
